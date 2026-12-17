@@ -762,6 +762,8 @@ type PricingConfig struct {
 	// CNYRate 国产模型人民币/美元折算率。目录价格以美元计价；国产模型计费与展示
 	// 会按此汇率还原为人民币（余额 1:1 为人民币）。<=0 时使用 7.2。
 	CNYRate float64 `mapstructure:"cny_rate"`
+	// CNYFile 本地人民币官方价文件（覆盖目录中的美元换算价）。
+	CNYFile string `mapstructure:"cny_file"`
 	// 更新间隔（小时）
 	UpdateIntervalHours int `mapstructure:"update_interval_hours"`
 	// 哈希校验间隔（分钟）
@@ -2488,6 +2490,7 @@ func setDefaults() {
 	viper.SetDefault("pricing.fallback_file", "./resources/model-pricing/model_prices_and_context_window.json")
 	viper.SetDefault("pricing.override_file", "")
 	viper.SetDefault("pricing.cny_rate", 7.2)
+	viper.SetDefault("pricing.cny_file", "./resources/model-pricing/cny_prices.json")
 	viper.SetDefault("pricing.update_interval_hours", 24)
 	viper.SetDefault("pricing.hash_check_interval_minutes", 10)
 

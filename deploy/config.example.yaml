@@ -1196,6 +1196,10 @@ pricing:
   # 国产模型人民币/美元折算率：目录价格以美元计价，国产模型按此汇率还原为人民币
   # 计费与展示；海外模型仍按美元。分组/渠道显式价卡不做折算。
   cny_rate: 7.2
+  # Optional local CNY official price table. Entries here override the USD
+  # catalog and are billed/displayed as CNY without exchange conversion.
+  # 可选：本地人民币官方价表，覆盖目录里的美元换算价，计费/展示不再乘汇率。
+  # cny_file: "./resources/model-pricing/cny_prices.json"
   # Update interval in hours
   # 更新间隔（小时）
   update_interval_hours: 24

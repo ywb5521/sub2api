@@ -763,3 +763,41 @@ func plazaModelNames(models []PlazaModel) []string {
 	}
 	return out
 }
+
+func TestListPlazaGroups_NativeCNYPricesNotScaled(t *testing.T) {
+	groups := []Group{{ID: 10, Platform: PlatformDomestic}}
+	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{ID: 1, Platform: PlatformDomestic, Credentials: map[string]any{"model_mapping": map[string]any{
+			"glm-5.3": "glm-5.3",
+		}}}},
+	}}
+	catalog := newStubPricingServiceFromJSON(t, `{
+		"glm-5.3": {
+			"currency": "CNY",
+			"input_cost_per_token": 8e-6,
+			"output_cost_per_token": 2.8e-5,
+			"cache_read_input_token_cost": 2e-6,
+			"litellm_provider": "zai"
+		}
+	}`)
+	repo := &mockChannelRepository{
+		listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil },
+		getGroupPlatformsFn: func(ctx context.Context, _ []int64) (map[int64]string, error) {
+			return map[int64]string{10: PlatformDomestic}, nil
+		},
+	}
+	cs := NewChannelService(repo, nil, nil, nil, nil)
+	bs := NewBillingService(&config.Config{}, catalog)
+	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, accounts, catalog, bs, NewModelPricingResolver(cs, bs))
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	m := out[0].Models[0]
+	require.Equal(t, CurrencyCNY, m.Currency)
+	require.NotNil(t, m.OfficialPricing)
+	require.Equal(t, CurrencyCNY, m.OfficialPricing.Currency)
+	// 本地人民币价不再按汇率放大。
+	require.InDelta(t, 8e-6, *m.OfficialPricing.InputPrice, 1e-12)
+	require.InDelta(t, 8e-6, *m.Pricing.InputPrice, 1e-12)
+}

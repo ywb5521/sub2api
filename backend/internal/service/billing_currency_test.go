@@ -41,6 +41,18 @@ func TestCalculateCost_DomesticModelChargedInCNY(t *testing.T) {
 	require.Equal(t, CurrencyCNY, cost.Currency)
 }
 
+func TestCalculateCost_NativeCNYPricingNotScaled(t *testing.T) {
+	s := newTestBillingServiceWithPrices(map[string]*ModelPricing{
+		"glm-5.3": {Currency: CurrencyCNY, InputPricePerToken: 8e-6, OutputPricePerToken: 28e-6},
+	})
+	cost, err := s.CalculateCost("glm-5.3", UsageTokens{InputTokens: 1_000_000}, 1)
+	require.NoError(t, err)
+	// 本地人民币价表已经是人民币，不再乘汇率。
+	require.InDelta(t, 8.0, cost.TotalCost, 1e-9)
+	require.InDelta(t, 8.0, cost.ActualCost, 1e-9)
+	require.Equal(t, CurrencyCNY, cost.Currency)
+}
+
 func TestCalculateCost_OverseasModelStaysUSD(t *testing.T) {
 	s := newTestBillingServiceWithPrices(map[string]*ModelPricing{
 		"gpt-5.4": {InputPricePerToken: 2.5e-6, OutputPricePerToken: 15e-6},

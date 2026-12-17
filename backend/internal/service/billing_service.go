@@ -97,7 +97,9 @@ type BillingCache interface {
 // ModelPricing 模型价格配置（per-token价格，与LiteLLM格式一致）
 type ModelPricing struct {
 	// UltrafastMultiplier is model-owned and independent of operator Fast pricing.
-	UltrafastMultiplier                float64
+	UltrafastMultiplier float64
+	// Currency 价格币种：USD（目录美元价）或 CNY（本地人民币官方价）。
+	Currency                           string
 	InputPricePerToken                 float64 // 每token输入价格 (USD)
 	InputPricePerTokenPriority         float64 // priority service tier 下每token输入价格 (USD)
 	ImageInputPricePerToken            float64 // 图片输入 token 价格 (USD)，用于多模态 embedding 等图文不同价场景；为 0 时回退到 InputPricePerToken
@@ -1744,6 +1746,7 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 			enableBreakdown := price1h > 0 && price1h > price5m
 			return s.applyModelSpecificPricingPolicyEx(model, &ModelPricing{
 				priceOverrides:                     litellmPricing.priceOverrides,
+				Currency:                           litellmPricing.Currency,
 				InputPricePerToken:                 litellmPricing.InputCostPerToken,
 				InputPricePerTokenPriority:         litellmPricing.InputCostPerTokenPriority,
 				OutputPricePerToken:                litellmPricing.OutputCostPerToken,
@@ -1900,7 +1903,7 @@ func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, 
 		}
 		breakdown := s.computeTokenBreakdown(pricing, input.Tokens, input.RateMultiplier, input.ServiceTier, applyLongContextBilling && !input.DisableModelLongContextPricing)
 		applyCostBreakdownMultiplier(breakdown, reasoningEffortBillingMultiplier(input.ReasoningEffort, pricing.ReasoningEffortMultipliers))
-		return s.applyBillingCurrency(breakdown, input.Model, ModelBillingCurrency(input.Model) == CurrencyCNY, true), nil
+		return s.applyBillingCurrency(breakdown, input.Model, ModelBillingCurrency(input.Model) == CurrencyCNY, pricing.Currency != CurrencyCNY), nil
 	}
 
 	// 优先使用预解析结果，避免重复 Resolve 调用
@@ -1939,7 +1942,8 @@ func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, 
 		if !domestic && input.Group != nil {
 			domestic = isDomesticPlatform(input.Group.Platform)
 		}
-		breakdown = s.applyBillingCurrency(breakdown, input.Model, domestic, resolved.Source != PricingSourceGroup && resolved.Source != PricingSourceChannel)
+		nativeCNY := resolved.BasePricing != nil && resolved.BasePricing.Currency == CurrencyCNY
+		breakdown = s.applyBillingCurrency(breakdown, input.Model, domestic, resolved.Source != PricingSourceGroup && resolved.Source != PricingSourceChannel && !nativeCNY)
 	}
 	return breakdown, err
 }
@@ -2267,7 +2271,7 @@ func (s *BillingService) calculateCostInternalWithPolicy(
 	}
 
 	breakdown := s.computeTokenBreakdown(pricing, tokens, rateMultiplier, serviceTier, longContextBillingEnabled)
-	return s.applyBillingCurrency(breakdown, model, ModelBillingCurrency(model) == CurrencyCNY, channelPricing == nil), nil
+	return s.applyBillingCurrency(breakdown, model, ModelBillingCurrency(model) == CurrencyCNY, channelPricing == nil && pricing.Currency != CurrencyCNY), nil
 }
 
 // applyModelSpecificPricingPolicy 对目录数据做模型特定修正：DeepSeek 官方价
@@ -2298,7 +2302,7 @@ func (s *BillingService) applyModelSpecificPricingPolicyEx(model string, pricing
 	// 官方后续保留了 Pro 服务及其计费方式，Pro 不按日期切换成 Flash 价。
 	// 高峰时段倍率不在本函数处理，由 calculateTokenCost 按 deepseekPeakMultiplierAt
 	// 对默认价卡另行叠加（分组/渠道自定义定价不叠加）。
-	if forceDeepSeekRates && isDeepSeekModel(model) {
+	if forceDeepSeekRates && isDeepSeekModel(model) && pricing.Currency != CurrencyCNY {
 		cloned := *pricing
 		inputPrice, outputPrice, cacheReadPrice := deepseekFlashOffPeakInputPrice, deepseekFlashOffPeakOutputPrice, deepseekFlashOffPeakCacheRead
 		if isDeepSeekProModel(model) {

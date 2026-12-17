@@ -261,6 +261,8 @@ type tokenPriceOverrides struct {
 type LiteLLMModelPricing struct {
 	CacheCreationInputTokenCostExplicit bool `json:"-"`
 	priceOverrides                      tokenPriceOverrides
+	// Currency 价格币种：USD（目录默认）或 CNY（人民币官方价条目）。
+	Currency                            string  `json:"currency"`
 	InputCostPerToken                   float64 `json:"input_cost_per_token"`
 	InputCostPerTokenPriority           float64 `json:"input_cost_per_token_priority"`
 	OutputCostPerToken                  float64 `json:"output_cost_per_token"`
@@ -299,6 +301,7 @@ type PricingRemoteClient interface {
 
 // LiteLLMRawEntry 用于解析原始JSON数据
 type LiteLLMRawEntry struct {
+	Currency                            *string  `json:"currency"`
 	InputCostPerToken                   *float64 `json:"input_cost_per_token"`
 	InputCostPerTokenPriority           *float64 `json:"input_cost_per_token_priority"`
 	OutputCostPerToken                  *float64 `json:"output_cost_per_token"`
@@ -746,6 +749,7 @@ func (s *PricingService) parsePricingData(body []byte) (map[string]*LiteLLMModel
 
 		pricing := &LiteLLMModelPricing{
 			priceOverrides:        priceOverrides[modelName],
+			Currency:              normalizePricingCurrency(entry.Currency),
 			LiteLLMProvider:       entry.LiteLLMProvider,
 			Mode:                  entry.Mode,
 			SupportsPromptCaching: entry.SupportsPromptCaching,
@@ -1128,6 +1132,7 @@ func (s *PricingService) buildPricingData(body []byte) (map[string]*LiteLLMModel
 		return nil, "", err
 	}
 	data = s.mergeFallbackPricingData(data)
+	data = s.mergeCNYPricingData(data)
 	data = s.mergeOverrideOnlyModels(data)
 	return data, fingerprint, nil
 }
@@ -1223,6 +1228,50 @@ func warnDroppedLongContextLadders(old, next map[string]*LiteLLMModelPricing) {
 		dropped = append(dropped[:20], "...")
 	}
 	logger.LegacyPrintf("service.pricing", "[Pricing] Long-context ladder dropped for %d model(s) after reload: %s (verify catalog/override data if unintended)", total, strings.Join(dropped, ", "))
+}
+
+// normalizePricingCurrency 规范条目币种；缺省视为美元目录价。
+func normalizePricingCurrency(raw *string) string {
+	if raw == nil {
+		return CurrencyUSD
+	}
+	if strings.EqualFold(strings.TrimSpace(*raw), CurrencyCNY) {
+		return CurrencyCNY
+	}
+	return CurrencyUSD
+}
+
+// mergeCNYPricingData 用本地人民币官方价覆盖目录中的美元换算价。
+// 文件缺失时静默跳过，保留目录价（会按汇率折算为人民币展示/计费）。
+func (s *PricingService) mergeCNYPricingData(data map[string]*LiteLLMModelPricing) map[string]*LiteLLMModelPricing {
+	if data == nil {
+		data = make(map[string]*LiteLLMModelPricing)
+	}
+	if s == nil || s.cfg == nil || strings.TrimSpace(s.cfg.Pricing.CNYFile) == "" {
+		return data
+	}
+	body, err := os.ReadFile(s.cfg.Pricing.CNYFile)
+	if err != nil {
+		logger.LegacyPrintf("service.pricing", "[Pricing] CNY price file skipped: %v", err)
+		return data
+	}
+	cnyData, err := s.parsePricingData(body)
+	if err != nil {
+		logger.LegacyPrintf("service.pricing", "[Pricing] CNY price file parse skipped: %v", err)
+		return data
+	}
+	merged := 0
+	for modelName, pricing := range cnyData {
+		if pricing == nil || pricing.Currency != CurrencyCNY {
+			continue
+		}
+		data[modelName] = pricing
+		merged++
+	}
+	if merged > 0 {
+		logger.LegacyPrintf("service.pricing", "[Pricing] Applied %d CNY official prices", merged)
+	}
+	return data
 }
 
 // useFallbackPricing 使用回退价格文件

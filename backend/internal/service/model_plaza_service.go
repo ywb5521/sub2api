@@ -10,6 +10,8 @@ import (
 // PlazaOfficialPricing 模型广场展示用的官方参考价（USD per token），与计费同源：
 // LiteLLM → 内置兜底价卡 → 模型策略。字段为 nil 表示该项缺失（0 视为未配置）。
 type PlazaOfficialPricing struct {
+	// Currency 官方价币种：USD（目录美元价）或 CNY（本地人民币价）。
+	Currency           string
 	InputPrice         *float64
 	OutputPrice        *float64
 	CacheWritePrice    *float64 // 5m 缓存写入（= LiteLLM cache_creation）
@@ -290,9 +292,14 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			m.Vendor = plazaModelVendor(m.Name)
 			m.Currency = ModelBillingCurrency(m.Name)
-			// 目录价格是美元口径；国产模型在用户侧按人民币原价计费/展示，
+			// 官方价本身已是人民币（本地 CNY 价表）时直接展示，不再按汇率放大。
+			nativeCNY := m.OfficialPricing != nil && m.OfficialPricing.Currency == CurrencyCNY
+			if nativeCNY {
+				m.Currency = CurrencyCNY
+			}
+			// 美元目录价：国产模型在用户侧按人民币原价计费/展示，
 			// 与 BillingService 的扣费折算保持同一汇率。
-			if m.Currency == CurrencyCNY {
+			if m.Currency == CurrencyCNY && !nativeCNY {
 				rate := s.cnyRate()
 				// 只有目录价（账号模型无渠道/分组价卡）才折算人民币；
 				// 运营者显式价卡按录入币种展示，官方参考价始终按人民币披露。
@@ -535,6 +542,7 @@ func (s *ModelPlazaService) lookupOfficialPricing(ctx context.Context, modelName
 	var result *PlazaOfficialPricing
 	if mp, err := s.billingService.GetModelPricing(modelName); err == nil && mp != nil {
 		result = &PlazaOfficialPricing{
+			Currency:        mp.Currency,
 			InputPrice:      nonZeroPtr(mp.InputPricePerToken),
 			OutputPrice:     nonZeroPtr(mp.OutputPricePerToken),
 			CacheWritePrice: nonZeroPtr(mp.CacheCreationPricePerToken),
