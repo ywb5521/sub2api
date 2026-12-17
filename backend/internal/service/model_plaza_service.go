@@ -22,10 +22,15 @@ type PlazaOfficialPricing struct {
 
 // PlazaModel 模型广场中单个模型条目：按实收口径合成的展示定价 + 官方参考价。
 type PlazaModel struct {
-	Name            string
-	Platform        string
+	Name     string
+	Platform string
+	// Vendor 模型厂商品牌（由模型名前缀推导），用于广场的厂商筛选与标识。
+	Vendor          string
 	Pricing         *ChannelModelPricing
 	OfficialPricing *PlazaOfficialPricing
+	// fromAccountModel 标记该模型来自分组账号的 model_mapping（而非渠道配置）。
+	// 这类模型没有渠道卖价，展示价按官方原价 × 分组倍率计算。
+	fromAccountModel bool
 	// LongContextBasis 多档时的计价基准（整单 / 仅超出部分），单档为空。
 	LongContextBasis ContextPricingBasis
 	// TimePricing 计费会生效的分时倍率时段；无分时为 nil。
@@ -66,9 +71,15 @@ type PlazaGroup struct {
 //
 // 模型枚举来自渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
 // 查询给出（与扣费走同一条解析链与计费函数），图片/按次模型沿用渠道/分组档位价。
+// PlazaAccountRepository 是模型广场枚举分组账号模型所需的最小账号仓储接口。
+type PlazaAccountRepository interface {
+	ListByGroup(ctx context.Context, groupID int64) ([]Account, error)
+}
+
 type ModelPlazaService struct {
 	channelRepo    ChannelRepository
 	groupRepo      GroupRepository
+	accountRepo    PlazaAccountRepository
 	pricingService *PricingService
 	billingService *BillingService
 	resolver       *ModelPricingResolver
@@ -78,6 +89,7 @@ type ModelPlazaService struct {
 func NewModelPlazaService(
 	channelRepo ChannelRepository,
 	groupRepo GroupRepository,
+	accountRepo PlazaAccountRepository,
 	pricingService *PricingService,
 	billingService *BillingService,
 	resolver *ModelPricingResolver,
@@ -85,6 +97,7 @@ func NewModelPlazaService(
 	return &ModelPlazaService{
 		channelRepo:    channelRepo,
 		groupRepo:      groupRepo,
+		accountRepo:    accountRepo,
 		pricingService: pricingService,
 		billingService: billingService,
 		resolver:       resolver,
@@ -198,6 +211,57 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
+	// 分组内账号声明的模型（credentials.model_mapping 的请求名）也要进入广场：
+	// 无渠道配置（或渠道未覆盖某个模型）时，靠账号模型 + 官方价 × 分组倍率展示价格。
+	if s.accountRepo != nil {
+		for _, gid := range order {
+			pg := byGroup[gid]
+			if pg == nil {
+				continue
+			}
+			accounts, err := s.accountRepo.ListByGroup(ctx, gid)
+			if err != nil {
+				return nil, fmt.Errorf("list group accounts: %w", err)
+			}
+			idx := modelIdx[gid]
+			if idx == nil {
+				idx = make(map[modelKey]int)
+				modelIdx[gid] = idx
+			}
+			for ai := range accounts {
+				acct := &accounts[ai]
+				mapping := acct.GetModelMapping()
+				if len(mapping) == 0 {
+					continue
+				}
+				names := make([]string, 0, len(mapping))
+				for name := range mapping {
+					// 通配符不是可直接展示/计价的模型名。
+					if name == "" || strings.ContainsAny(name, "*?") {
+						continue
+					}
+					names = append(names, name)
+				}
+				sort.Strings(names)
+				platform := pg.Platform
+				if pg.Platform == PlatformComposite {
+					platform = acct.Platform
+					if !isConcreteRequestPlatform(platform) {
+						platform = pg.Platform
+					}
+				}
+				for _, name := range names {
+					key := modelKey{platform: platform, name: name}
+					if _, seen := idx[key]; seen {
+						continue
+					}
+					idx[key] = len(pg.Models)
+					pg.Models = append(pg.Models, PlazaModel{Name: name, Platform: platform, fromAccountModel: true})
+				}
+			}
+		}
+	}
+
 	officialMemo := make(map[string]*PlazaOfficialPricing)
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
@@ -213,8 +277,16 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		})
 		g := groupEnt[gid]
 		for j := range pg.Models {
-			s.fillDisplayPricing(ctx, &pg.Models[j], g)
-			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].Name, officialMemo)
+			m := &pg.Models[j]
+			m.OfficialPricing = s.lookupOfficialPricing(ctx, m.Name, officialMemo)
+			// 账号声明但渠道/分组没有配置卖价的模型：实付基准取官方原价，
+			// 前端再乘分组倍率得到实际售价。分组价卡是管理员的显式定价，仍然优先。
+			if m.fromAccountModel && matchGroupModelPricing(g, m.Name) == nil {
+				m.Pricing = plazaPricingFromOfficial(m.OfficialPricing)
+			} else {
+				s.fillDisplayPricing(ctx, m, g)
+			}
+			m.Vendor = plazaModelVendor(m.Name)
 		}
 		out = append(out, *pg)
 	}
@@ -256,6 +328,26 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 		}
 	}
 	m.Pricing = plazaImageDisplayPricing(m.Pricing, g)
+}
+
+// plazaPricingFromOfficial 用官方参考价生成展示基准价：前端实付列 = 该价 × 分组倍率。
+func plazaPricingFromOfficial(o *PlazaOfficialPricing) *ChannelModelPricing {
+	if o == nil {
+		return nil
+	}
+	out := &ChannelModelPricing{
+		BillingMode:        BillingModeToken,
+		InputPrice:         o.InputPrice,
+		OutputPrice:        o.OutputPrice,
+		CacheWritePrice:    o.CacheWritePrice,
+		CacheWrite1hPrice:  o.CacheWrite1hPrice,
+		CacheWrite12hPrice: o.CacheWrite12hPrice,
+		CacheReadPrice:     o.CacheReadPrice,
+	}
+	if len(o.Intervals) > 1 {
+		out.Intervals = o.Intervals
+	}
+	return out
 }
 
 // plazaPricingFromSchedule 把阶梯表压成展示用的 ChannelModelPricing：
@@ -383,4 +475,49 @@ func (s *ModelPlazaService) lookupOfficialPricing(ctx context.Context, modelName
 	}
 	memo[modelName] = result
 	return result
+}
+
+// plazaVendorPrefixes 按模型名前缀推导厂商品牌。顺序敏感：更具体的前缀放前面。
+var plazaVendorPrefixes = []struct {
+	prefix string
+	vendor string
+}{
+	{"claude", "Anthropic"},
+	{"chatgpt", "OpenAI"},
+	{"gpt", "OpenAI"},
+	{"o1", "OpenAI"},
+	{"o3", "OpenAI"},
+	{"o4", "OpenAI"},
+	{"gemini", "Google"},
+	{"grok", "xAI"},
+	{"glm", "Zhipu"},
+	{"kimi", "Moonshot"},
+	{"deepseek", "DeepSeek"},
+	{"qwen", "Qwen"},
+	{"minimax", "MiniMax"},
+	{"mimo", "Xiaomi"},
+	{"hunyuan", "Tencent"},
+	{"hy", "Tencent"},
+	{"ernie", "Baidu"},
+	{"doubao", "ByteDance"},
+	{"seed-", "ByteDance"},
+	{"mistral", "Mistral"},
+	{"mixtral", "Mistral"},
+	{"codestral", "Mistral"},
+	{"llama", "Meta"},
+	{"command", "Cohere"},
+}
+
+// plazaModelVendor 推导模型厂商；无法识别时归入 Other，便于广场按厂商筛选。
+func plazaModelVendor(modelName string) string {
+	name := strings.ToLower(strings.TrimSpace(modelName))
+	if name == "" {
+		return ""
+	}
+	for _, p := range plazaVendorPrefixes {
+		if strings.HasPrefix(name, p.prefix) {
+			return p.vendor
+		}
+	}
+	return "Other"
 }

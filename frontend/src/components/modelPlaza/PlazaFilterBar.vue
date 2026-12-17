@@ -1,6 +1,25 @@
 <template>
   <div class="space-y-3">
-    <!-- 一级:平台 -->
+    <!-- 一级:厂商 -->
+    <div class="flex items-start gap-2">
+      <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
+        {{ t('modelPlaza.filters.vendorLabel') }}
+      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-for="v in ['all', ...vendors]"
+          :key="`vendor-${v}`"
+          type="button"
+          class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
+          :class="chipClass(vendor === v)"
+          @click="$emit('update:vendor', v)"
+        >
+          {{ v === 'all' ? t('modelPlaza.filters.all') : v }}
+        </button>
+      </div>
+    </div>
+
+    <!-- 二级:平台 -->
     <div class="flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.platformLabel') }}
@@ -22,7 +41,7 @@
       </div>
     </div>
 
-    <!-- 二级:分组(按所属平台着色,当前组合下无结果的置灰) -->
+    <!-- 三级:分组(按所属平台着色,当前组合下无结果的置灰) -->
     <div class="flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.groupLabel') }}
@@ -51,7 +70,7 @@
       </div>
     </div>
 
-    <!-- 三级:倍率(当前组合下不存在的置灰) -->
+    <!-- 四级:倍率(当前组合下不存在的置灰) -->
     <div class="flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.rateLabel') }}
@@ -79,7 +98,7 @@
       </div>
     </div>
 
-    <!-- 四级:模型名搜索(纯前端过滤) -->
+    <!-- 五级:模型名搜索(纯前端过滤) -->
     <div class="flex flex-wrap items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.modelLabel') }}
@@ -118,12 +137,15 @@ import { platformAccentColor } from '@/utils/platformColors'
 import type { GroupPlatform } from '@/types'
 
 const props = defineProps<{
+  /** 数据中出现的厂商(去重排序后)。 */
+  vendors: string[]
   /** 数据中出现的平台(去重排序后)。 */
   platforms: string[]
   /** 全量分组(含平台与生效倍率),三个维度的置灰联动由此推导。 */
   groups: Array<{ id: number; name: string; platform: string; rate: number }>
   /** 全量生效倍率去重升序。 */
   rates: number[]
+  vendor: string
   platform: string
   groupId: number | 'all'
   rate: number | 'all'
@@ -132,6 +154,7 @@ const props = defineProps<{
 }>()
 
 defineEmits<{
+  'update:vendor': [value: string]
   'update:platform': [value: string]
   'update:groupId': [value: number | 'all']
   'update:rate': [value: number | 'all']

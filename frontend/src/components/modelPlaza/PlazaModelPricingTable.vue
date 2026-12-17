@@ -77,6 +77,12 @@
                   <Icon name="copy" size="sm" aria-hidden="true" />
                 </button>
               </span>
+              <span
+                v-if="m.vendor"
+                class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
+              >
+                {{ m.vendor }}
+              </span>
               <!-- 时段徽章紧跟模型名,其余徽章排在后面,空间不足时先换行的是它们 -->
               <span
                 v-if="period"

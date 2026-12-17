@@ -33,15 +33,18 @@
       {{ t('modelPlaza.loadFailed') }}
     </div>
     <template v-else>
-      <!-- 筛选区:平台 → 分组 → 倍率 -->
+      <!-- 筛选区:厂商 → 平台 → 分组 → 倍率 -->
       <PlazaFilterBar
+        :vendors="vendors"
         :platforms="platforms"
         :groups="groupOptions"
         :rates="rates"
+        :vendor="selectedVendor"
         :platform="selectedPlatform"
         :group-id="selectedGroupId"
         :rate="selectedRate"
         :search="searchQuery"
+        @update:vendor="selectedVendor = $event"
         @update:platform="selectedPlatform = $event"
         @update:group-id="selectedGroupId = $event"
         @update:rate="selectedRate = $event"
@@ -85,6 +88,7 @@ const { t } = useI18n()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
+const selectedVendor = ref<string>('all')
 const selectedPlatform = ref<string>('all')
 const selectedGroupId = ref<number | 'all'>('all')
 const selectedRate = ref<number | 'all'>('all')
@@ -105,6 +109,15 @@ function effectiveRate(g: ModelPlazaGroup): number {
 
 const platforms = computed(() =>
   [...new Set((props.response?.groups ?? []).map((g) => g.platform).filter(Boolean))].sort()
+)
+
+/** 数据中出现的厂商（由模型自带 vendor），用于厂商筛选。 */
+const vendors = computed(() =>
+  [
+    ...new Set(
+      (props.response?.groups ?? []).flatMap((g) => g.models.map((m) => m.vendor).filter((v): v is string => !!v))
+    )
+  ].sort()
 )
 
 const groupOptions = computed(() =>
@@ -138,6 +151,12 @@ const filteredGroups = computed(() => {
   }
   if (selectedRate.value !== 'all') {
     groups = groups.filter((g) => effectiveRate(g) === selectedRate.value)
+  }
+  // 厂商筛选:分组内只留该厂商的模型,整组无命中则隐藏该分组。
+  if (selectedVendor.value !== 'all') {
+    groups = groups
+      .map((g) => ({ ...g, models: g.models.filter((m) => m.vendor === selectedVendor.value) }))
+      .filter((g) => g.models.length > 0)
   }
   // 模型名搜索:分组内只留命中的模型,整组无命中则隐藏该分组。
   const q = searchQuery.value.trim().toLowerCase()

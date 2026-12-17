@@ -16,7 +16,7 @@ func newPlazaService(channels []Channel, groups []Group, pricing *PricingService
 	repo := &mockChannelRepository{
 		listAllFn: func(ctx context.Context) ([]Channel, error) { return channels, nil },
 	}
-	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, pricing, nil, nil)
+	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, nil, pricing, nil, nil)
 }
 
 func plazaPricedChannel(id int64, name string, groupIDs []int64, platform string, models ...string) Channel {
@@ -165,7 +165,7 @@ func TestListPlazaGroups_CompositeAndOrdinaryGroupsDoNotLeakPlatforms(t *testing
 	}
 	require.Len(t, byName["anthropic-only"].Models, 1)
 	require.Equal(t, []PlazaModel{{
-		Name: "claude-sonnet", Platform: PlatformAnthropic, Pricing: byName["anthropic-only"].Models[0].Pricing,
+		Name: "claude-sonnet", Platform: PlatformAnthropic, Vendor: "Anthropic", Pricing: byName["anthropic-only"].Models[0].Pricing,
 	}}, byName["anthropic-only"].Models)
 	require.Len(t, byName["composite"].Models, 2)
 	require.Equal(t, []string{"claude-sonnet", "gpt-5"}, []string{
@@ -403,7 +403,7 @@ func TestListPlazaGroups_RepoErrorsPropagate(t *testing.T) {
 	repo := &mockChannelRepository{
 		listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, sentinel },
 	}
-	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{}, nil, nil, nil)
+	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{}, nil, nil, nil, nil)
 	out, err := svc.ListGroups(context.Background())
 	require.Nil(t, out)
 	require.ErrorIs(t, err, sentinel)
@@ -411,7 +411,7 @@ func TestListPlazaGroups_RepoErrorsPropagate(t *testing.T) {
 	svc2 := NewModelPlazaService(
 		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil }},
 		&stubGroupRepoForAvailable{listActiveErr: sentinel},
-		nil, nil, nil,
+		nil, nil, nil, nil,
 	)
 	out2, err2 := svc2.ListGroups(context.Background())
 	require.Nil(t, out2)
@@ -428,7 +428,7 @@ func newPlazaServiceWithBilling(channels []Channel, groups []Group, groupPlatfor
 	}
 	cs := NewChannelService(repo, nil, nil, nil, nil)
 	bs := NewBillingService(&config.Config{}, catalog)
-	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, catalog, bs, NewModelPricingResolver(cs, bs))
+	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, nil, catalog, bs, NewModelPricingResolver(cs, bs))
 }
 
 func plazaModelsByName(models []PlazaModel) map[string]PlazaModel {
@@ -581,4 +581,185 @@ func TestListGroups_TimePricingPassthrough(t *testing.T) {
 	require.InDelta(t, 0.5, m.TimePricing.Periods[0].Multiplier, 1e-12)
 	// 展示单价为标准时段价
 	require.InDelta(t, 0.28e-6, *m.Pricing.InputPrice, 1e-15)
+}
+
+type stubPlazaAccountRepo struct {
+	byGroup map[int64][]Account
+	err     error
+}
+
+func (s *stubPlazaAccountRepo) ListByGroup(ctx context.Context, groupID int64) ([]Account, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.byGroup[groupID], nil
+}
+
+func TestListPlazaGroups_AccountModelsAndVendors(t *testing.T) {
+	groups := []Group{{ID: 10, Name: "国模-官key", Platform: PlatformDomestic, RateMultiplier: 0.45}}
+	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{
+			ID:       1,
+			Platform: PlatformDomestic,
+			Credentials: map[string]any{"model_mapping": map[string]any{
+				"glm-5.3":       "glm-5.3",
+				"kimi-k3":       "kimi-k3",
+				"deepseek-v3.2": "deepseek-v3.2",
+				"MiniMax-M3":    "MiniMax-M3",
+				"hy3":           "hy3",
+				"some-unknown":  "some-unknown",
+				"claude-*":      "claude-*",
+			}},
+		}},
+	}}
+	svc := NewModelPlazaService(
+		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil }},
+		&stubGroupRepoForAvailable{activeGroups: groups},
+		accounts, nil, nil, nil,
+	)
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, int64(10), out[0].ID)
+	// 通配符不进广场；其余按名称排序。
+	require.Equal(t, []string{
+		"MiniMax-M3", "deepseek-v3.2", "glm-5.3", "hy3", "kimi-k3", "some-unknown",
+	}, plazaModelNames(out[0].Models))
+
+	byName := plazaModelsByName(out[0].Models)
+	require.Equal(t, "MiniMax", byName["MiniMax-M3"].Vendor)
+	require.Equal(t, "DeepSeek", byName["deepseek-v3.2"].Vendor)
+	require.Equal(t, "Zhipu", byName["glm-5.3"].Vendor)
+	require.Equal(t, "Tencent", byName["hy3"].Vendor)
+	require.Equal(t, "Moonshot", byName["kimi-k3"].Vendor)
+	require.Equal(t, "Other", byName["some-unknown"].Vendor)
+	require.Equal(t, PlatformDomestic, byName["glm-5.3"].Platform)
+}
+
+func TestListPlazaGroups_AccountModelsDedupedAgainstChannels(t *testing.T) {
+	groups := []Group{{ID: 10, Platform: PlatformDomestic}}
+	channels := []Channel{plazaPricedChannel(1, "domestic-channel", []int64{10}, PlatformDomestic, "glm-5.3")}
+	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{ID: 1, Platform: PlatformDomestic, Credentials: map[string]any{"model_mapping": map[string]any{
+			"glm-5.3": "glm-5.3",
+			"kimi-k3": "kimi-k3",
+		}}}},
+	}}
+	svc := NewModelPlazaService(
+		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return channels, nil }},
+		&stubGroupRepoForAvailable{activeGroups: groups},
+		accounts, nil, nil, nil,
+	)
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, []string{"glm-5.3", "kimi-k3"}, plazaModelNames(out[0].Models))
+	byName := plazaModelsByName(out[0].Models)
+	// 渠道定价优先保留，账号模型只补缺。
+	require.NotNil(t, byName["glm-5.3"].Pricing)
+	require.Equal(t, "Zhipu", byName["glm-5.3"].Vendor)
+	require.Equal(t, "Moonshot", byName["kimi-k3"].Vendor)
+}
+
+func TestListPlazaGroups_AccountModelPricingUsesOfficialBasePrice(t *testing.T) {
+	groups := []Group{{ID: 10, Platform: PlatformDeepseek, RateMultiplier: 0.25, LongContextPricingEnabled: true}}
+	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{ID: 1, Platform: PlatformDeepseek, Credentials: map[string]any{"model_mapping": map[string]any{
+			"plaza-test-model": "plaza-test-model",
+		}}}},
+	}}
+	catalog := newStubPricingServiceFromJSON(t, `{
+		"plaza-test-model": {
+			"input_cost_per_token": 2e-7,
+			"output_cost_per_token": 1e-6,
+			"cache_read_input_token_cost": 1e-7,
+			"litellm_provider": "deepseek"
+		}
+	}`)
+	repo := &mockChannelRepository{
+		listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil },
+		getGroupPlatformsFn: func(ctx context.Context, _ []int64) (map[int64]string, error) {
+			return map[int64]string{10: PlatformDeepseek}, nil
+		},
+	}
+	cs := NewChannelService(repo, nil, nil, nil, nil)
+	bs := NewBillingService(&config.Config{}, catalog)
+	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, accounts, catalog, bs, NewModelPricingResolver(cs, bs))
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	m := out[0].Models[0]
+	require.NotNil(t, m.Pricing)
+	require.NotNil(t, m.OfficialPricing)
+	// 展示基准价 = 官方价；实际售价由前端乘分组倍率（0.25）。
+	require.InDelta(t, *m.OfficialPricing.InputPrice, *m.Pricing.InputPrice, 1e-15)
+	require.InDelta(t, *m.OfficialPricing.OutputPrice, *m.Pricing.OutputPrice, 1e-15)
+	require.InDelta(t, *m.OfficialPricing.CacheReadPrice, *m.Pricing.CacheReadPrice, 1e-15)
+	require.InDelta(t, 2e-7, *m.Pricing.InputPrice, 1e-15)
+}
+
+func TestListPlazaGroups_AccountModelGroupPriceCardWins(t *testing.T) {
+	groups := []Group{{
+		ID: 10, Platform: PlatformDeepseek, RateMultiplier: 0.25, LongContextPricingEnabled: true,
+		ModelPricing: []ChannelModelPricing{{
+			Models: []string{"deepseek-chat"}, BillingMode: BillingModeToken, InputPrice: testPtrFloat64(9e-7),
+		}},
+	}}
+	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{ID: 1, Platform: PlatformDeepseek, Credentials: map[string]any{"model_mapping": map[string]any{
+			"deepseek-chat": "deepseek-chat",
+		}}}},
+	}}
+	svc := NewModelPlazaService(
+		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil }},
+		&stubGroupRepoForAvailable{activeGroups: groups},
+		accounts, nil, nil, nil,
+	)
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.InDelta(t, 9e-7, *out[0].Models[0].Pricing.InputPrice, 1e-15, "分组价卡是显式定价，优先于官方价")
+}
+
+func TestListPlazaGroups_AccountRepoErrorPropagates(t *testing.T) {
+	sentinel := errors.New("accounts down")
+	svc := NewModelPlazaService(
+		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil }},
+		&stubGroupRepoForAvailable{activeGroups: []Group{{ID: 10, Platform: PlatformDomestic}}},
+		&stubPlazaAccountRepo{err: sentinel}, nil, nil, nil,
+	)
+	out, err := svc.ListGroups(context.Background())
+	require.Nil(t, out)
+	require.ErrorIs(t, err, sentinel)
+}
+
+func TestPlazaModelVendor(t *testing.T) {
+	cases := map[string]string{
+		"claude-sonnet-4-5": "Anthropic",
+		"GPT-5.2":           "OpenAI",
+		"gemini-2.5-pro":    "Google",
+		"glm-5.3":           "Zhipu",
+		"kimi-k3":           "Moonshot",
+		"deepseek-v4-pro":   "DeepSeek",
+		"qwen3.8-max":       "Qwen",
+		"MiniMax-M3":        "MiniMax",
+		"mimo-v2.5":         "Xiaomi",
+		"hy3":               "Tencent",
+		"unknown-model":     "Other",
+		"":                  "",
+	}
+	for name, want := range cases {
+		require.Equal(t, want, plazaModelVendor(name), name)
+	}
+}
+
+func plazaModelNames(models []PlazaModel) []string {
+	out := make([]string, 0, len(models))
+	for _, m := range models {
+		out = append(out, m.Name)
+	}
+	return out
 }

@@ -674,6 +674,7 @@ export default {
     noSearchResult: '没有匹配的模型',
     anonymousHint: '登录后可查看你的专属分组与专属倍率',
     filters: {
+      vendorLabel: '厂商',
       platformLabel: '平台',
       groupLabel: '分组',
       rateLabel: '倍率',

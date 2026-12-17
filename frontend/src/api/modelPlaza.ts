@@ -47,6 +47,8 @@ export interface PlazaTimePricing {
 export interface PlazaModel {
   name: string
   platform: string
+  /** 模型厂商品牌（后端按模型名前缀推导）。 */
+  vendor?: string
   /** 实收口径的展示定价：档位可提供绝对单价或相对基础价倍率；均为标准时段价。 */
   pricing: UserSupportedModelPricing | null
   official_pricing: PlazaOfficialPricing | null

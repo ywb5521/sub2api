@@ -669,6 +669,7 @@ export default {
     noSearchResult: 'No matching models',
     anonymousHint: 'Sign in to see your exclusive groups and personal rates',
     filters: {
+      vendorLabel: 'Vendor',
       platformLabel: 'Platform',
       groupLabel: 'Group',
       rateLabel: 'Rate',
