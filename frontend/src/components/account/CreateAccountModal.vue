@@ -1657,6 +1657,7 @@
             type="text"
             class="input"
             :placeholder="apiKeyBaseUrlPlaceholder"
+            :required="form.platform === 'domestic'"
           />
           <p v-if="baseUrlHint" class="input-hint">{{ baseUrlHint }}</p>
           <GrokBaseUrlPresets
@@ -1685,11 +1686,15 @@
                 v-model="adaptiveBaseUrls[item.value]"
                 type="text"
                 class="input"
+                :required="form.platform === 'domestic' && item.value === 'chat_completions'"
                 :data-testid="`cn-adaptive-base-url-${item.value}`"
               />
             </div>
           </div>
-          <p v-if="!cnSupportsNativeResponses(form.platform, currentOpenCodeOrCNMode())" class="input-hint">
+          <p v-if="form.platform === 'domestic'" class="input-hint">
+            {{ t('admin.accounts.cnProviders.apiProtocol.customEndpointHint') }}
+          </p>
+          <p v-else-if="!cnSupportsNativeResponses(form.platform, currentOpenCodeOrCNMode())" class="input-hint">
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
@@ -4890,8 +4895,13 @@ watch(accountMode, (mode, previousMode) => {
   }
   apiKeyBaseUrl.value = defaultCNBaseUrl(form.platform, mode, apiProtocol.value)
 })
-watch(apiProtocol, (protocol) => {
+watch(apiProtocol, (protocol, previousProtocol) => {
   if (!isMultiProtocolPlatform.value) return
+  if (form.platform === 'domestic') {
+    if (previousProtocol !== 'adaptive') adaptiveBaseUrls.value[previousProtocol] = apiKeyBaseUrl.value
+    apiKeyBaseUrl.value = adaptiveBaseUrls.value[protocol === 'adaptive' ? 'chat_completions' : protocol]
+    return
+  }
   if (protocol === 'adaptive') {
     const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
     for (const item of cnAdaptiveProtocolOptions.value) {
@@ -6475,6 +6485,12 @@ const handleSubmit = async () => {
   // For apikey type, create directly
   if (!apiKeyValue.value.trim()) {
     appStore.showError(t('admin.accounts.pleaseEnterApiKey'))
+    return
+  }
+  if (form.platform === 'domestic' && !(apiProtocol.value === 'adaptive'
+    ? adaptiveBaseUrls.value.chat_completions.trim()
+    : apiKeyBaseUrl.value.trim())) {
+    appStore.showError(t('admin.accounts.upstream.pleaseEnterBaseUrl'))
     return
   }
 

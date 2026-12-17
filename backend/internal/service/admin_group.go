@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -804,6 +805,29 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.Platform != "" {
 		group.Platform = input.Platform
+	}
+	if input.UpstreamPricing != nil {
+		pricing := *input.UpstreamPricing
+		if pricing.AccountID == 0 {
+			pricing = GroupUpstreamPricing{Multiplier: 1}
+		}
+		if pricing.FixedMarkup != nil {
+			markup := *pricing.FixedMarkup
+			if math.IsNaN(markup) || markup < 0 || markup > 999999.9999 {
+				return nil, infraerrors.BadRequest("GROUP_UPSTREAM_PRICING_FIXED_MARKUP", "Fixed markup must be between 0 and 999999.9999")
+			}
+			pricing.Multiplier = 1
+		}
+		if pricing.AccountID < 0 || math.IsNaN(pricing.Multiplier) || pricing.Multiplier < 1 || pricing.Multiplier > 999999.9999 {
+			return nil, infraerrors.BadRequest("GROUP_UPSTREAM_PRICING_MULTIPLIER", "Sale multiplier must be at least 1 and at most 999999.9999")
+		}
+		if !pricing.equal(group.UpstreamPricing) {
+			if pricing.AccountID > 0 && len(input.CopyAccountsFromGroupIDs) > 0 {
+				return nil, infraerrors.BadRequest("GROUP_UPSTREAM_PRICING_BINDINGS", "Save the account bindings before changing the upstream price source")
+			}
+			group.UpstreamPricing = pricing
+			group.UpdateUpstreamPricing = true
+		}
 	}
 	if input.RateMultiplier != nil {
 		if *input.RateMultiplier <= 0 {

@@ -523,6 +523,9 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 		Status:      StatusActive,
 		Schedulable: true,
 	}
+	if err := validateDomesticAccount(account); err != nil {
+		return nil, err
+	}
 	groupSync := input.GroupSyncEnabled != nil && *input.GroupSyncEnabled
 	if groupSync && input.ProbeEnabled != nil && !*input.ProbeEnabled {
 		return nil, ErrUpstreamBillingGroupSyncRequiresProbe
@@ -778,6 +781,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		}
 		// Strip SSO/password residue that must never sit next to OAuth tokens.
 		account.Credentials = SanitizeStoredCredentials(account.Platform, account.Credentials)
+	}
+	if err := validateDomesticAccount(account); err != nil {
+		return nil, err
 	}
 	// 放在 credentials 分支之外：只改账号类型（不带 credentials）的更新同样要拦，
 	// 否则 api_key 账号改成 OAuth 后会把带变量的覆写值留在 OAuth 账号上。
@@ -1255,6 +1261,13 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 			if acc != nil && acc.IsCredentialShadow() {
 				return nil, infraerrors.Newf(http.StatusBadRequest, "SPARK_SHADOW_NO_CREDENTIALS",
 					"spark shadow account %d cannot hold credentials; manage credentials on the parent account", acc.ID)
+			}
+			if acc != nil && acc.Platform == PlatformDomestic {
+				next := *acc
+				next.Credentials = mergeMap(acc.Credentials, input.Credentials)
+				if err := validateDomesticAccount(&next); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}

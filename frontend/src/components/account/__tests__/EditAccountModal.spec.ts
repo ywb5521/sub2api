@@ -752,6 +752,29 @@ describe('EditAccountModal', () => {
     })
   })
 
+  it('switches an existing domestic Chat Completions account to adaptive mode', async () => {
+    const account = buildAccount()
+    account.platform = 'domestic'
+    account.credentials = {
+      api_key: 'test-key',
+      api_protocol: 'chat_completions',
+      base_url: 'https://chat.example.com/v1',
+    }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const form = wrapper.get('form#edit-account-form')
+    const adaptive = form.findAll('button').find(button => button.text() === 'admin.accounts.cnProviders.apiProtocol.adaptive')
+    expect(adaptive).toBeDefined()
+    await adaptive?.trigger('click')
+    await form.trigger('submit.prevent')
+
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+      api_protocol: 'adaptive',
+      base_url: 'https://chat.example.com/v1',
+      api_base_urls: { chat_completions: 'https://chat.example.com/v1' },
+    })
+  })
+
   it('preserves adaptive Kimi Responses endpoint on submit', async () => {
     const account = buildAccount()
     account.platform = 'kimi'

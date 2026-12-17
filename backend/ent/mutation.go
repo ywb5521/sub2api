@@ -22089,6 +22089,12 @@ type GroupMutation struct {
 	i18n                                    *domain.GroupI18n
 	rate_multiplier                         *float64
 	addrate_multiplier                      *float64
+	upstream_pricing_account_id             *int64
+	addupstream_pricing_account_id          *int64
+	upstream_pricing_multiplier             *float64
+	addupstream_pricing_multiplier          *float64
+	upstream_pricing_fixed_markup           *float64
+	addupstream_pricing_fixed_markup        *float64
 	peak_rate_enabled                       *bool
 	peak_start                              *string
 	peak_end                                *string
@@ -22598,6 +22604,188 @@ func (m *GroupMutation) AddedRateMultiplier() (r float64, exists bool) {
 func (m *GroupMutation) ResetRateMultiplier() {
 	m.rate_multiplier = nil
 	m.addrate_multiplier = nil
+}
+
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (m *GroupMutation) SetUpstreamPricingAccountID(i int64) {
+	m.upstream_pricing_account_id = &i
+	m.addupstream_pricing_account_id = nil
+}
+
+// UpstreamPricingAccountID returns the value of the "upstream_pricing_account_id" field in the mutation.
+func (m *GroupMutation) UpstreamPricingAccountID() (r int64, exists bool) {
+	v := m.upstream_pricing_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpstreamPricingAccountID returns the old "upstream_pricing_account_id" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldUpstreamPricingAccountID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpstreamPricingAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpstreamPricingAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpstreamPricingAccountID: %w", err)
+	}
+	return oldValue.UpstreamPricingAccountID, nil
+}
+
+// AddUpstreamPricingAccountID adds i to the "upstream_pricing_account_id" field.
+func (m *GroupMutation) AddUpstreamPricingAccountID(i int64) {
+	if m.addupstream_pricing_account_id != nil {
+		*m.addupstream_pricing_account_id += i
+	} else {
+		m.addupstream_pricing_account_id = &i
+	}
+}
+
+// AddedUpstreamPricingAccountID returns the value that was added to the "upstream_pricing_account_id" field in this mutation.
+func (m *GroupMutation) AddedUpstreamPricingAccountID() (r int64, exists bool) {
+	v := m.addupstream_pricing_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpstreamPricingAccountID resets all changes to the "upstream_pricing_account_id" field.
+func (m *GroupMutation) ResetUpstreamPricingAccountID() {
+	m.upstream_pricing_account_id = nil
+	m.addupstream_pricing_account_id = nil
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (m *GroupMutation) SetUpstreamPricingMultiplier(f float64) {
+	m.upstream_pricing_multiplier = &f
+	m.addupstream_pricing_multiplier = nil
+}
+
+// UpstreamPricingMultiplier returns the value of the "upstream_pricing_multiplier" field in the mutation.
+func (m *GroupMutation) UpstreamPricingMultiplier() (r float64, exists bool) {
+	v := m.upstream_pricing_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpstreamPricingMultiplier returns the old "upstream_pricing_multiplier" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldUpstreamPricingMultiplier(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpstreamPricingMultiplier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpstreamPricingMultiplier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpstreamPricingMultiplier: %w", err)
+	}
+	return oldValue.UpstreamPricingMultiplier, nil
+}
+
+// AddUpstreamPricingMultiplier adds f to the "upstream_pricing_multiplier" field.
+func (m *GroupMutation) AddUpstreamPricingMultiplier(f float64) {
+	if m.addupstream_pricing_multiplier != nil {
+		*m.addupstream_pricing_multiplier += f
+	} else {
+		m.addupstream_pricing_multiplier = &f
+	}
+}
+
+// AddedUpstreamPricingMultiplier returns the value that was added to the "upstream_pricing_multiplier" field in this mutation.
+func (m *GroupMutation) AddedUpstreamPricingMultiplier() (r float64, exists bool) {
+	v := m.addupstream_pricing_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpstreamPricingMultiplier resets all changes to the "upstream_pricing_multiplier" field.
+func (m *GroupMutation) ResetUpstreamPricingMultiplier() {
+	m.upstream_pricing_multiplier = nil
+	m.addupstream_pricing_multiplier = nil
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (m *GroupMutation) SetUpstreamPricingFixedMarkup(f float64) {
+	m.upstream_pricing_fixed_markup = &f
+	m.addupstream_pricing_fixed_markup = nil
+}
+
+// UpstreamPricingFixedMarkup returns the value of the "upstream_pricing_fixed_markup" field in the mutation.
+func (m *GroupMutation) UpstreamPricingFixedMarkup() (r float64, exists bool) {
+	v := m.upstream_pricing_fixed_markup
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpstreamPricingFixedMarkup returns the old "upstream_pricing_fixed_markup" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldUpstreamPricingFixedMarkup(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpstreamPricingFixedMarkup is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpstreamPricingFixedMarkup requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpstreamPricingFixedMarkup: %w", err)
+	}
+	return oldValue.UpstreamPricingFixedMarkup, nil
+}
+
+// AddUpstreamPricingFixedMarkup adds f to the "upstream_pricing_fixed_markup" field.
+func (m *GroupMutation) AddUpstreamPricingFixedMarkup(f float64) {
+	if m.addupstream_pricing_fixed_markup != nil {
+		*m.addupstream_pricing_fixed_markup += f
+	} else {
+		m.addupstream_pricing_fixed_markup = &f
+	}
+}
+
+// AddedUpstreamPricingFixedMarkup returns the value that was added to the "upstream_pricing_fixed_markup" field in this mutation.
+func (m *GroupMutation) AddedUpstreamPricingFixedMarkup() (r float64, exists bool) {
+	v := m.addupstream_pricing_fixed_markup
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (m *GroupMutation) ClearUpstreamPricingFixedMarkup() {
+	m.upstream_pricing_fixed_markup = nil
+	m.addupstream_pricing_fixed_markup = nil
+	m.clearedFields[group.FieldUpstreamPricingFixedMarkup] = struct{}{}
+}
+
+// UpstreamPricingFixedMarkupCleared returns if the "upstream_pricing_fixed_markup" field was cleared in this mutation.
+func (m *GroupMutation) UpstreamPricingFixedMarkupCleared() bool {
+	_, ok := m.clearedFields[group.FieldUpstreamPricingFixedMarkup]
+	return ok
+}
+
+// ResetUpstreamPricingFixedMarkup resets all changes to the "upstream_pricing_fixed_markup" field.
+func (m *GroupMutation) ResetUpstreamPricingFixedMarkup() {
+	m.upstream_pricing_fixed_markup = nil
+	m.addupstream_pricing_fixed_markup = nil
+	delete(m.clearedFields, group.FieldUpstreamPricingFixedMarkup)
 }
 
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
@@ -26032,7 +26220,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 69)
+	fields := make([]string, 0, 72)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26053,6 +26241,15 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.rate_multiplier != nil {
 		fields = append(fields, group.FieldRateMultiplier)
+	}
+	if m.upstream_pricing_account_id != nil {
+		fields = append(fields, group.FieldUpstreamPricingAccountID)
+	}
+	if m.upstream_pricing_multiplier != nil {
+		fields = append(fields, group.FieldUpstreamPricingMultiplier)
+	}
+	if m.upstream_pricing_fixed_markup != nil {
+		fields = append(fields, group.FieldUpstreamPricingFixedMarkup)
 	}
 	if m.peak_rate_enabled != nil {
 		fields = append(fields, group.FieldPeakRateEnabled)
@@ -26262,6 +26459,12 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.I18n()
 	case group.FieldRateMultiplier:
 		return m.RateMultiplier()
+	case group.FieldUpstreamPricingAccountID:
+		return m.UpstreamPricingAccountID()
+	case group.FieldUpstreamPricingMultiplier:
+		return m.UpstreamPricingMultiplier()
+	case group.FieldUpstreamPricingFixedMarkup:
+		return m.UpstreamPricingFixedMarkup()
 	case group.FieldPeakRateEnabled:
 		return m.PeakRateEnabled()
 	case group.FieldPeakStart:
@@ -26409,6 +26612,12 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldI18n(ctx)
 	case group.FieldRateMultiplier:
 		return m.OldRateMultiplier(ctx)
+	case group.FieldUpstreamPricingAccountID:
+		return m.OldUpstreamPricingAccountID(ctx)
+	case group.FieldUpstreamPricingMultiplier:
+		return m.OldUpstreamPricingMultiplier(ctx)
+	case group.FieldUpstreamPricingFixedMarkup:
+		return m.OldUpstreamPricingFixedMarkup(ctx)
 	case group.FieldPeakRateEnabled:
 		return m.OldPeakRateEnabled(ctx)
 	case group.FieldPeakStart:
@@ -26590,6 +26799,27 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRateMultiplier(v)
+		return nil
+	case group.FieldUpstreamPricingAccountID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpstreamPricingAccountID(v)
+		return nil
+	case group.FieldUpstreamPricingMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpstreamPricingMultiplier(v)
+		return nil
+	case group.FieldUpstreamPricingFixedMarkup:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpstreamPricingFixedMarkup(v)
 		return nil
 	case group.FieldPeakRateEnabled:
 		v, ok := value.(bool)
@@ -27036,6 +27266,15 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addrate_multiplier != nil {
 		fields = append(fields, group.FieldRateMultiplier)
 	}
+	if m.addupstream_pricing_account_id != nil {
+		fields = append(fields, group.FieldUpstreamPricingAccountID)
+	}
+	if m.addupstream_pricing_multiplier != nil {
+		fields = append(fields, group.FieldUpstreamPricingMultiplier)
+	}
+	if m.addupstream_pricing_fixed_markup != nil {
+		fields = append(fields, group.FieldUpstreamPricingFixedMarkup)
+	}
 	if m.addpeak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
 	}
@@ -27124,6 +27363,12 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case group.FieldRateMultiplier:
 		return m.AddedRateMultiplier()
+	case group.FieldUpstreamPricingAccountID:
+		return m.AddedUpstreamPricingAccountID()
+	case group.FieldUpstreamPricingMultiplier:
+		return m.AddedUpstreamPricingMultiplier()
+	case group.FieldUpstreamPricingFixedMarkup:
+		return m.AddedUpstreamPricingFixedMarkup()
 	case group.FieldPeakRateMultiplier:
 		return m.AddedPeakRateMultiplier()
 	case group.FieldDailyLimitUsd:
@@ -27191,6 +27436,27 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddRateMultiplier(v)
+		return nil
+	case group.FieldUpstreamPricingAccountID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpstreamPricingAccountID(v)
+		return nil
+	case group.FieldUpstreamPricingMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpstreamPricingMultiplier(v)
+		return nil
+	case group.FieldUpstreamPricingFixedMarkup:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpstreamPricingFixedMarkup(v)
 		return nil
 	case group.FieldPeakRateMultiplier:
 		v, ok := value.(float64)
@@ -27388,6 +27654,9 @@ func (m *GroupMutation) ClearedFields() []string {
 	if m.FieldCleared(group.FieldDescription) {
 		fields = append(fields, group.FieldDescription)
 	}
+	if m.FieldCleared(group.FieldUpstreamPricingFixedMarkup) {
+		fields = append(fields, group.FieldUpstreamPricingFixedMarkup)
+	}
 	if m.FieldCleared(group.FieldDuplicateOperationID) {
 		fields = append(fields, group.FieldDuplicateOperationID)
 	}
@@ -27467,6 +27736,9 @@ func (m *GroupMutation) ClearField(name string) error {
 		return nil
 	case group.FieldDescription:
 		m.ClearDescription()
+		return nil
+	case group.FieldUpstreamPricingFixedMarkup:
+		m.ClearUpstreamPricingFixedMarkup()
 		return nil
 	case group.FieldDuplicateOperationID:
 		m.ClearDuplicateOperationID()
@@ -27556,6 +27828,15 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldRateMultiplier:
 		m.ResetRateMultiplier()
+		return nil
+	case group.FieldUpstreamPricingAccountID:
+		m.ResetUpstreamPricingAccountID()
+		return nil
+	case group.FieldUpstreamPricingMultiplier:
+		m.ResetUpstreamPricingMultiplier()
+		return nil
+	case group.FieldUpstreamPricingFixedMarkup:
+		m.ResetUpstreamPricingFixedMarkup()
 		return nil
 	case group.FieldPeakRateEnabled:
 		m.ResetPeakRateEnabled()

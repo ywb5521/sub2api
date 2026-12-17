@@ -124,6 +124,75 @@ func (_u *GroupUpdate) AddRateMultiplier(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (_u *GroupUpdate) SetUpstreamPricingAccountID(v int64) *GroupUpdate {
+	_u.mutation.ResetUpstreamPricingAccountID()
+	_u.mutation.SetUpstreamPricingAccountID(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingAccountID sets the "upstream_pricing_account_id" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableUpstreamPricingAccountID(v *int64) *GroupUpdate {
+	if v != nil {
+		_u.SetUpstreamPricingAccountID(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingAccountID adds value to the "upstream_pricing_account_id" field.
+func (_u *GroupUpdate) AddUpstreamPricingAccountID(v int64) *GroupUpdate {
+	_u.mutation.AddUpstreamPricingAccountID(v)
+	return _u
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (_u *GroupUpdate) SetUpstreamPricingMultiplier(v float64) *GroupUpdate {
+	_u.mutation.ResetUpstreamPricingMultiplier()
+	_u.mutation.SetUpstreamPricingMultiplier(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableUpstreamPricingMultiplier(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetUpstreamPricingMultiplier(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingMultiplier adds value to the "upstream_pricing_multiplier" field.
+func (_u *GroupUpdate) AddUpstreamPricingMultiplier(v float64) *GroupUpdate {
+	_u.mutation.AddUpstreamPricingMultiplier(v)
+	return _u
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdate) SetUpstreamPricingFixedMarkup(v float64) *GroupUpdate {
+	_u.mutation.ResetUpstreamPricingFixedMarkup()
+	_u.mutation.SetUpstreamPricingFixedMarkup(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableUpstreamPricingFixedMarkup(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetUpstreamPricingFixedMarkup(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingFixedMarkup adds value to the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdate) AddUpstreamPricingFixedMarkup(v float64) *GroupUpdate {
+	_u.mutation.AddUpstreamPricingFixedMarkup(v)
+	return _u
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdate) ClearUpstreamPricingFixedMarkup() *GroupUpdate {
+	_u.mutation.ClearUpstreamPricingFixedMarkup()
+	return _u
+}
+
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
 func (_u *GroupUpdate) SetPeakRateEnabled(v bool) *GroupUpdate {
 	_u.mutation.SetPeakRateEnabled(v)
@@ -1624,6 +1693,27 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.UpstreamPricingAccountID(); ok {
+		_spec.SetField(group.FieldUpstreamPricingAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingAccountID(); ok {
+		_spec.AddField(group.FieldUpstreamPricingAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UpstreamPricingMultiplier(); ok {
+		_spec.SetField(group.FieldUpstreamPricingMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingMultiplier(); ok {
+		_spec.AddField(group.FieldUpstreamPricingMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.UpstreamPricingFixedMarkup(); ok {
+		_spec.SetField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingFixedMarkup(); ok {
+		_spec.AddField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64, value)
+	}
+	if _u.mutation.UpstreamPricingFixedMarkupCleared() {
+		_spec.ClearField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64)
+	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
 	}
@@ -2358,6 +2448,75 @@ func (_u *GroupUpdateOne) SetNillableRateMultiplier(v *float64) *GroupUpdateOne 
 // AddRateMultiplier adds value to the "rate_multiplier" field.
 func (_u *GroupUpdateOne) AddRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.AddRateMultiplier(v)
+	return _u
+}
+
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (_u *GroupUpdateOne) SetUpstreamPricingAccountID(v int64) *GroupUpdateOne {
+	_u.mutation.ResetUpstreamPricingAccountID()
+	_u.mutation.SetUpstreamPricingAccountID(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingAccountID sets the "upstream_pricing_account_id" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableUpstreamPricingAccountID(v *int64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetUpstreamPricingAccountID(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingAccountID adds value to the "upstream_pricing_account_id" field.
+func (_u *GroupUpdateOne) AddUpstreamPricingAccountID(v int64) *GroupUpdateOne {
+	_u.mutation.AddUpstreamPricingAccountID(v)
+	return _u
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (_u *GroupUpdateOne) SetUpstreamPricingMultiplier(v float64) *GroupUpdateOne {
+	_u.mutation.ResetUpstreamPricingMultiplier()
+	_u.mutation.SetUpstreamPricingMultiplier(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableUpstreamPricingMultiplier(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetUpstreamPricingMultiplier(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingMultiplier adds value to the "upstream_pricing_multiplier" field.
+func (_u *GroupUpdateOne) AddUpstreamPricingMultiplier(v float64) *GroupUpdateOne {
+	_u.mutation.AddUpstreamPricingMultiplier(v)
+	return _u
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdateOne) SetUpstreamPricingFixedMarkup(v float64) *GroupUpdateOne {
+	_u.mutation.ResetUpstreamPricingFixedMarkup()
+	_u.mutation.SetUpstreamPricingFixedMarkup(v)
+	return _u
+}
+
+// SetNillableUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableUpstreamPricingFixedMarkup(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetUpstreamPricingFixedMarkup(*v)
+	}
+	return _u
+}
+
+// AddUpstreamPricingFixedMarkup adds value to the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdateOne) AddUpstreamPricingFixedMarkup(v float64) *GroupUpdateOne {
+	_u.mutation.AddUpstreamPricingFixedMarkup(v)
+	return _u
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (_u *GroupUpdateOne) ClearUpstreamPricingFixedMarkup() *GroupUpdateOne {
+	_u.mutation.ClearUpstreamPricingFixedMarkup()
 	return _u
 }
 
@@ -3890,6 +4049,27 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.UpstreamPricingAccountID(); ok {
+		_spec.SetField(group.FieldUpstreamPricingAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingAccountID(); ok {
+		_spec.AddField(group.FieldUpstreamPricingAccountID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UpstreamPricingMultiplier(); ok {
+		_spec.SetField(group.FieldUpstreamPricingMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingMultiplier(); ok {
+		_spec.AddField(group.FieldUpstreamPricingMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.UpstreamPricingFixedMarkup(); ok {
+		_spec.SetField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedUpstreamPricingFixedMarkup(); ok {
+		_spec.AddField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64, value)
+	}
+	if _u.mutation.UpstreamPricingFixedMarkupCleared() {
+		_spec.ClearField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64)
 	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)

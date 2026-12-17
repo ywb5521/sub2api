@@ -126,7 +126,7 @@ export default {
     providerHints: {
       anthropic: 'Choose an available Anthropic / Claude group',
       openai: 'Choose an available OpenAI / GPT group',
-      domestic: 'Includes DeepSeek, Kimi, Zhipu GLM and MiniMax',
+      domestic: 'Includes custom Chinese AI, DeepSeek, Kimi, Zhipu GLM and MiniMax',
       other: 'Includes Gemini, Grok, Antigravity, OpenCode and mixed groups'
     },
     selectGroup: 'Select a group',
@@ -350,6 +350,7 @@ export default {
     cacheBreakdown: 'Cache Token Breakdown',
     cacheCreationTokensLabel: 'Cache Creation',
     cacheReadTokensLabel: 'Cache Read',
+    cacheRate: 'Cache',
     totalCost: 'Total Cost',
     standardCost: 'Standard',
     actualCost: 'Actual',

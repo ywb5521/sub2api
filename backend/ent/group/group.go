@@ -30,6 +30,12 @@ const (
 	FieldI18n = "i18n"
 	// FieldRateMultiplier holds the string denoting the rate_multiplier field in the database.
 	FieldRateMultiplier = "rate_multiplier"
+	// FieldUpstreamPricingAccountID holds the string denoting the upstream_pricing_account_id field in the database.
+	FieldUpstreamPricingAccountID = "upstream_pricing_account_id"
+	// FieldUpstreamPricingMultiplier holds the string denoting the upstream_pricing_multiplier field in the database.
+	FieldUpstreamPricingMultiplier = "upstream_pricing_multiplier"
+	// FieldUpstreamPricingFixedMarkup holds the string denoting the upstream_pricing_fixed_markup field in the database.
+	FieldUpstreamPricingFixedMarkup = "upstream_pricing_fixed_markup"
 	// FieldPeakRateEnabled holds the string denoting the peak_rate_enabled field in the database.
 	FieldPeakRateEnabled = "peak_rate_enabled"
 	// FieldPeakStart holds the string denoting the peak_start field in the database.
@@ -236,6 +242,9 @@ var Columns = []string{
 	FieldDescription,
 	FieldI18n,
 	FieldRateMultiplier,
+	FieldUpstreamPricingAccountID,
+	FieldUpstreamPricingMultiplier,
+	FieldUpstreamPricingFixedMarkup,
 	FieldPeakRateEnabled,
 	FieldPeakStart,
 	FieldPeakEnd,
@@ -339,6 +348,10 @@ var (
 	DefaultI18n domain.GroupI18n
 	// DefaultRateMultiplier holds the default value on creation for the "rate_multiplier" field.
 	DefaultRateMultiplier float64
+	// DefaultUpstreamPricingAccountID holds the default value on creation for the "upstream_pricing_account_id" field.
+	DefaultUpstreamPricingAccountID int64
+	// DefaultUpstreamPricingMultiplier holds the default value on creation for the "upstream_pricing_multiplier" field.
+	DefaultUpstreamPricingMultiplier float64
 	// DefaultPeakRateEnabled holds the default value on creation for the "peak_rate_enabled" field.
 	DefaultPeakRateEnabled bool
 	// DefaultPeakStart holds the default value on creation for the "peak_start" field.
@@ -487,6 +500,21 @@ func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 // ByRateMultiplier orders the results by the rate_multiplier field.
 func ByRateMultiplier(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRateMultiplier, opts...).ToFunc()
+}
+
+// ByUpstreamPricingAccountID orders the results by the upstream_pricing_account_id field.
+func ByUpstreamPricingAccountID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpstreamPricingAccountID, opts...).ToFunc()
+}
+
+// ByUpstreamPricingMultiplier orders the results by the upstream_pricing_multiplier field.
+func ByUpstreamPricingMultiplier(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpstreamPricingMultiplier, opts...).ToFunc()
+}
+
+// ByUpstreamPricingFixedMarkup orders the results by the upstream_pricing_fixed_markup field.
+func ByUpstreamPricingFixedMarkup(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpstreamPricingFixedMarkup, opts...).ToFunc()
 }
 
 // ByPeakRateEnabled orders the results by the peak_rate_enabled field.

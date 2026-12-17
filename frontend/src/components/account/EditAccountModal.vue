@@ -48,9 +48,10 @@
             v-model="editBaseUrl"
             type="text"
             class="input"
+            :required="account.platform === 'domestic'"
             :placeholder="
-              account.platform === 'openai'
-                ? 'https://api.openai.com'
+              account.platform === 'openai' || account.platform === 'domestic'
+                ? (defaultBaseUrl || 'https://api.example.com')
                 : account.platform === 'gemini'
                   ? 'https://generativelanguage.googleapis.com'
                   : account.platform === 'antigravity'
@@ -83,10 +84,18 @@
               <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
                 {{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}
               </label>
-              <input v-model="editAdaptiveBaseUrls[item.value]" type="text" class="input" />
+              <input
+                v-model="editAdaptiveBaseUrls[item.value]"
+                type="text"
+                class="input"
+                :required="account.platform === 'domestic' && item.value === 'chat_completions'"
+              />
             </div>
           </div>
-          <p v-if="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" class="input-hint">
+          <p v-if="account.platform === 'domestic'" class="input-hint">
+            {{ t('admin.accounts.cnProviders.apiProtocol.customEndpointHint') }}
+          </p>
+          <p v-else-if="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" class="input-hint">
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
         </div>
@@ -3885,6 +3894,11 @@ const cnProtocolOptions = computed<Array<{ value: CnApiProtocol; labelKey: strin
 ])
 watch(editApiProtocol, (protocol, previousProtocol) => {
   if (!isCNApiKeyAccount.value || syncingForm.value) return
+  if (props.account?.platform === 'domestic') {
+    if (previousProtocol !== 'adaptive') editAdaptiveBaseUrls.value[previousProtocol] = editBaseUrl.value
+    editBaseUrl.value = editAdaptiveBaseUrls.value[protocol === 'adaptive' ? 'chat_completions' : protocol]
+    return
+  }
   if (protocol === 'adaptive') {
     const defaults = defaultCNAdaptiveBaseUrls(adaptivePresetPlatform.value, currentOpenCodeOrCNMode())
     for (const item of editAdaptiveProtocolOptions.value) {
@@ -5938,6 +5952,10 @@ const handleSubmit = async () => {
     if (props.account.type === 'apikey') {
       const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
       const newBaseUrl = editBaseUrl.value.trim() || defaultBaseUrl.value
+      if (props.account.platform === 'domestic' && !billingBaseUrl.value) {
+        appStore.showError(t('admin.accounts.upstream.pleaseEnterBaseUrl'))
+        return
+      }
       const shouldApplyModelMapping = !isOpenAIModelRestrictionDisabled.value
 
       // Always update credentials for apikey type to handle model mapping changes

@@ -112,6 +112,48 @@ func (_c *GroupCreate) SetNillableRateMultiplier(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (_c *GroupCreate) SetUpstreamPricingAccountID(v int64) *GroupCreate {
+	_c.mutation.SetUpstreamPricingAccountID(v)
+	return _c
+}
+
+// SetNillableUpstreamPricingAccountID sets the "upstream_pricing_account_id" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableUpstreamPricingAccountID(v *int64) *GroupCreate {
+	if v != nil {
+		_c.SetUpstreamPricingAccountID(*v)
+	}
+	return _c
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (_c *GroupCreate) SetUpstreamPricingMultiplier(v float64) *GroupCreate {
+	_c.mutation.SetUpstreamPricingMultiplier(v)
+	return _c
+}
+
+// SetNillableUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableUpstreamPricingMultiplier(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetUpstreamPricingMultiplier(*v)
+	}
+	return _c
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (_c *GroupCreate) SetUpstreamPricingFixedMarkup(v float64) *GroupCreate {
+	_c.mutation.SetUpstreamPricingFixedMarkup(v)
+	return _c
+}
+
+// SetNillableUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableUpstreamPricingFixedMarkup(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetUpstreamPricingFixedMarkup(*v)
+	}
+	return _c
+}
+
 // SetPeakRateEnabled sets the "peak_rate_enabled" field.
 func (_c *GroupCreate) SetPeakRateEnabled(v bool) *GroupCreate {
 	_c.mutation.SetPeakRateEnabled(v)
@@ -1089,6 +1131,14 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultRateMultiplier
 		_c.mutation.SetRateMultiplier(v)
 	}
+	if _, ok := _c.mutation.UpstreamPricingAccountID(); !ok {
+		v := group.DefaultUpstreamPricingAccountID
+		_c.mutation.SetUpstreamPricingAccountID(v)
+	}
+	if _, ok := _c.mutation.UpstreamPricingMultiplier(); !ok {
+		v := group.DefaultUpstreamPricingMultiplier
+		_c.mutation.SetUpstreamPricingMultiplier(v)
+	}
 	if _, ok := _c.mutation.PeakRateEnabled(); !ok {
 		v := group.DefaultPeakRateEnabled
 		_c.mutation.SetPeakRateEnabled(v)
@@ -1281,6 +1331,12 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.RateMultiplier(); !ok {
 		return &ValidationError{Name: "rate_multiplier", err: errors.New(`ent: missing required field "Group.rate_multiplier"`)}
+	}
+	if _, ok := _c.mutation.UpstreamPricingAccountID(); !ok {
+		return &ValidationError{Name: "upstream_pricing_account_id", err: errors.New(`ent: missing required field "Group.upstream_pricing_account_id"`)}
+	}
+	if _, ok := _c.mutation.UpstreamPricingMultiplier(); !ok {
+		return &ValidationError{Name: "upstream_pricing_multiplier", err: errors.New(`ent: missing required field "Group.upstream_pricing_multiplier"`)}
 	}
 	if _, ok := _c.mutation.PeakRateEnabled(); !ok {
 		return &ValidationError{Name: "peak_rate_enabled", err: errors.New(`ent: missing required field "Group.peak_rate_enabled"`)}
@@ -1527,6 +1583,18 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RateMultiplier(); ok {
 		_spec.SetField(group.FieldRateMultiplier, field.TypeFloat64, value)
 		_node.RateMultiplier = value
+	}
+	if value, ok := _c.mutation.UpstreamPricingAccountID(); ok {
+		_spec.SetField(group.FieldUpstreamPricingAccountID, field.TypeInt64, value)
+		_node.UpstreamPricingAccountID = value
+	}
+	if value, ok := _c.mutation.UpstreamPricingMultiplier(); ok {
+		_spec.SetField(group.FieldUpstreamPricingMultiplier, field.TypeFloat64, value)
+		_node.UpstreamPricingMultiplier = value
+	}
+	if value, ok := _c.mutation.UpstreamPricingFixedMarkup(); ok {
+		_spec.SetField(group.FieldUpstreamPricingFixedMarkup, field.TypeFloat64, value)
+		_node.UpstreamPricingFixedMarkup = &value
 	}
 	if value, ok := _c.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
@@ -2019,6 +2087,66 @@ func (u *GroupUpsert) UpdateRateMultiplier() *GroupUpsert {
 // AddRateMultiplier adds v to the "rate_multiplier" field.
 func (u *GroupUpsert) AddRateMultiplier(v float64) *GroupUpsert {
 	u.Add(group.FieldRateMultiplier, v)
+	return u
+}
+
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (u *GroupUpsert) SetUpstreamPricingAccountID(v int64) *GroupUpsert {
+	u.Set(group.FieldUpstreamPricingAccountID, v)
+	return u
+}
+
+// UpdateUpstreamPricingAccountID sets the "upstream_pricing_account_id" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateUpstreamPricingAccountID() *GroupUpsert {
+	u.SetExcluded(group.FieldUpstreamPricingAccountID)
+	return u
+}
+
+// AddUpstreamPricingAccountID adds v to the "upstream_pricing_account_id" field.
+func (u *GroupUpsert) AddUpstreamPricingAccountID(v int64) *GroupUpsert {
+	u.Add(group.FieldUpstreamPricingAccountID, v)
+	return u
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (u *GroupUpsert) SetUpstreamPricingMultiplier(v float64) *GroupUpsert {
+	u.Set(group.FieldUpstreamPricingMultiplier, v)
+	return u
+}
+
+// UpdateUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateUpstreamPricingMultiplier() *GroupUpsert {
+	u.SetExcluded(group.FieldUpstreamPricingMultiplier)
+	return u
+}
+
+// AddUpstreamPricingMultiplier adds v to the "upstream_pricing_multiplier" field.
+func (u *GroupUpsert) AddUpstreamPricingMultiplier(v float64) *GroupUpsert {
+	u.Add(group.FieldUpstreamPricingMultiplier, v)
+	return u
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsert) SetUpstreamPricingFixedMarkup(v float64) *GroupUpsert {
+	u.Set(group.FieldUpstreamPricingFixedMarkup, v)
+	return u
+}
+
+// UpdateUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateUpstreamPricingFixedMarkup() *GroupUpsert {
+	u.SetExcluded(group.FieldUpstreamPricingFixedMarkup)
+	return u
+}
+
+// AddUpstreamPricingFixedMarkup adds v to the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsert) AddUpstreamPricingFixedMarkup(v float64) *GroupUpsert {
+	u.Add(group.FieldUpstreamPricingFixedMarkup, v)
+	return u
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsert) ClearUpstreamPricingFixedMarkup() *GroupUpsert {
+	u.SetNull(group.FieldUpstreamPricingFixedMarkup)
 	return u
 }
 
@@ -3174,6 +3302,76 @@ func (u *GroupUpsertOne) AddRateMultiplier(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateRateMultiplier() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRateMultiplier()
+	})
+}
+
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (u *GroupUpsertOne) SetUpstreamPricingAccountID(v int64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingAccountID(v)
+	})
+}
+
+// AddUpstreamPricingAccountID adds v to the "upstream_pricing_account_id" field.
+func (u *GroupUpsertOne) AddUpstreamPricingAccountID(v int64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingAccountID(v)
+	})
+}
+
+// UpdateUpstreamPricingAccountID sets the "upstream_pricing_account_id" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateUpstreamPricingAccountID() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingAccountID()
+	})
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (u *GroupUpsertOne) SetUpstreamPricingMultiplier(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingMultiplier(v)
+	})
+}
+
+// AddUpstreamPricingMultiplier adds v to the "upstream_pricing_multiplier" field.
+func (u *GroupUpsertOne) AddUpstreamPricingMultiplier(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingMultiplier(v)
+	})
+}
+
+// UpdateUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateUpstreamPricingMultiplier() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingMultiplier()
+	})
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertOne) SetUpstreamPricingFixedMarkup(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingFixedMarkup(v)
+	})
+}
+
+// AddUpstreamPricingFixedMarkup adds v to the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertOne) AddUpstreamPricingFixedMarkup(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingFixedMarkup(v)
+	})
+}
+
+// UpdateUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateUpstreamPricingFixedMarkup() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingFixedMarkup()
+	})
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertOne) ClearUpstreamPricingFixedMarkup() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearUpstreamPricingFixedMarkup()
 	})
 }
 
@@ -4662,6 +4860,76 @@ func (u *GroupUpsertBulk) AddRateMultiplier(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateRateMultiplier() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRateMultiplier()
+	})
+}
+
+// SetUpstreamPricingAccountID sets the "upstream_pricing_account_id" field.
+func (u *GroupUpsertBulk) SetUpstreamPricingAccountID(v int64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingAccountID(v)
+	})
+}
+
+// AddUpstreamPricingAccountID adds v to the "upstream_pricing_account_id" field.
+func (u *GroupUpsertBulk) AddUpstreamPricingAccountID(v int64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingAccountID(v)
+	})
+}
+
+// UpdateUpstreamPricingAccountID sets the "upstream_pricing_account_id" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateUpstreamPricingAccountID() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingAccountID()
+	})
+}
+
+// SetUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field.
+func (u *GroupUpsertBulk) SetUpstreamPricingMultiplier(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingMultiplier(v)
+	})
+}
+
+// AddUpstreamPricingMultiplier adds v to the "upstream_pricing_multiplier" field.
+func (u *GroupUpsertBulk) AddUpstreamPricingMultiplier(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingMultiplier(v)
+	})
+}
+
+// UpdateUpstreamPricingMultiplier sets the "upstream_pricing_multiplier" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateUpstreamPricingMultiplier() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingMultiplier()
+	})
+}
+
+// SetUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertBulk) SetUpstreamPricingFixedMarkup(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUpstreamPricingFixedMarkup(v)
+	})
+}
+
+// AddUpstreamPricingFixedMarkup adds v to the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertBulk) AddUpstreamPricingFixedMarkup(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUpstreamPricingFixedMarkup(v)
+	})
+}
+
+// UpdateUpstreamPricingFixedMarkup sets the "upstream_pricing_fixed_markup" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateUpstreamPricingFixedMarkup() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUpstreamPricingFixedMarkup()
+	})
+}
+
+// ClearUpstreamPricingFixedMarkup clears the value of the "upstream_pricing_fixed_markup" field.
+func (u *GroupUpsertBulk) ClearUpstreamPricingFixedMarkup() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.ClearUpstreamPricingFixedMarkup()
 	})
 }
 

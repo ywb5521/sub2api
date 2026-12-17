@@ -1447,7 +1447,7 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		return
 	}
 
-	if len(availableModels) > 0 || (platform == service.PlatformOpenAI && availableModels != nil) {
+	if len(availableModels) > 0 || (platform == service.PlatformOpenAI && availableModels != nil) || platform == service.PlatformDomestic {
 		writeModelsList(c, platform, availableModels)
 		return
 	}
@@ -1602,7 +1602,7 @@ func (h *GatewayHandler) compositeAvailableModels(ctx context.Context, groupID *
 }
 
 func writeModelsList(c *gin.Context, platform string, modelIDs []string) {
-	if platform == service.PlatformOpenAI {
+	if platform == service.PlatformOpenAI || platform == service.PlatformDomestic {
 		writeOpenAIModelsList(c, modelIDs)
 		return
 	}
@@ -1768,6 +1768,8 @@ func defaultModelIDsForPlatform(platform string) []string {
 		return []string{"jev-latest"}
 	case service.PlatformOllamaCloud:
 		return service.DefaultOllamaCloudModelIDs()
+	case service.PlatformDomestic:
+		return nil
 	case service.PlatformComposite:
 		ids := make([]string, 0)
 		seen := make(map[string]struct{})

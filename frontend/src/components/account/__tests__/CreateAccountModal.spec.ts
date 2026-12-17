@@ -824,9 +824,38 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const labels = (testid: string) =>
       wrapper.get(`[data-testid="${testid}"]`).findAll('button').map(button => button.text().trim())
     expect(labels('platform-row-cn')).toEqual(['Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax'])
-    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', 'Ollama'])
+    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', '国内模型', 'Ollama'])
     // Ollama Cloud 有专属表单（双额度模式），不得再由平台清单生成一个通用按钮。
     expect(wrapper.find('[data-testid="platform-button-ollama_cloud"]').exists()).toBe(false)
+  })
+
+  it('creates an adaptive domestic account with separate upstream endpoints', async () => {
+    const wrapper = mountModal()
+    await wrapper.get('[data-testid="platform-button-domestic"]').trigger('click')
+    const form = wrapper.get('form#create-account-form')
+    await form.get('input[type="text"]').setValue('国内模型上游')
+    await form.get('input[type="password"]').setValue('test-api-key')
+    await form.trigger('submit.prevent')
+    expect(createAccountMock).not.toHaveBeenCalled()
+
+    await form.get('[data-testid="cn-adaptive-base-url-chat_completions"]').setValue('https://relay.example.com/v1')
+    await form.get('[data-testid="cn-adaptive-base-url-anthropic"]').setValue('https://relay.example.com/anthropic')
+    await form.get('[data-testid="cn-adaptive-base-url-responses"]').setValue('https://relay.example.com/responses')
+    await form.trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock).toHaveBeenCalledWith(expect.objectContaining({
+      platform: 'domestic',
+      type: 'apikey',
+      credentials: expect.objectContaining({
+        base_url: 'https://relay.example.com/v1',
+        api_protocol: 'adaptive',
+        api_base_urls: {
+          chat_completions: 'https://relay.example.com/v1',
+          anthropic: 'https://relay.example.com/anthropic',
+          responses: 'https://relay.example.com/responses',
+        },
+      }),
+    }))
   })
 
   it('creates a Cline account without an account type and with only the Chat Completions endpoint', async () => {

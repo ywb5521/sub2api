@@ -307,6 +307,27 @@
           }
         ]
       }
+    },
+    {
+      "id": "domestic",
+      "display_name": "国内模型",
+      "gateway": "openai",
+      "cn_provider": false,
+      "multi_protocol": {
+        "default_mode": "payg",
+        "routing": "by_inbound",
+        "responses_path": "/responses",
+        "modes": [
+          {
+            "mode": "payg",
+            "base_urls": {
+              "anthropic": "",
+              "chat_completions": "",
+              "responses": ""
+            }
+          }
+        ]
+      }
     }
   ],
   "composite_precedence": [
@@ -323,6 +344,7 @@
     "typesafe",
     "command_code",
     "cline",
-    "ollama_cloud"
+    "ollama_cloud",
+    "domestic"
   ]
 }

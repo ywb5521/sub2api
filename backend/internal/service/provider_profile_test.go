@@ -3,6 +3,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -148,13 +149,69 @@ func TestProviderProfile_BaseURLKeysAreNativeProtocols(t *testing.T) {
 
 	for platform, profile := range providerProfiles {
 		for mode, endpoints := range profile.Modes {
-			require.NotEmpty(t, endpoints.BaseURLs[APIProtocolChatCompletions], "%s/%s must have a chat_completions base", platform, mode)
+			if platform != PlatformDomestic {
+				require.NotEmpty(t, endpoints.BaseURLs[APIProtocolChatCompletions], "%s/%s must have a chat_completions base", platform, mode)
+			}
 			for protocol, baseURL := range endpoints.BaseURLs {
 				require.True(t, isNativeUpstreamProtocol(protocol), "%s/%s has unknown protocol key %q", platform, mode, protocol)
-				require.NotEmpty(t, baseURL, "%s/%s/%s", platform, mode, protocol)
+				if platform != PlatformDomestic {
+					require.NotEmpty(t, baseURL, "%s/%s/%s", platform, mode, protocol)
+				}
 			}
 		}
 	}
+}
+
+func TestDomesticAccountUsesConfiguredUpstream(t *testing.T) {
+	input := &CreateAccountInput{
+		Platform:    PlatformDomestic,
+		Type:        AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-key"},
+	}
+	_, err := buildAccountForCreate(input, nil)
+	require.ErrorContains(t, err, "Base URL")
+	input.Credentials["base_url"] = "https://relay.example.com/v1"
+	input.Credentials["api_protocol"] = "unknown"
+	_, err = buildAccountForCreate(input, nil)
+	require.ErrorContains(t, err, "invalid domestic model account API protocol")
+	delete(input.Credentials, "api_protocol")
+	account, err := buildAccountForCreate(input, nil)
+	require.NoError(t, err)
+	require.True(t, account.IsOpenAICompatible())
+	require.True(t, shouldForwardOpenAIResponsesViaRawChatCompletions(account))
+	require.True(t, isUpstreamBillingProbeAccount(account))
+	req, err := buildOpenAIAPIKeyModelsRequest(context.Background(), account, func(base string) (string, error) {
+		return base, nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, "https://relay.example.com/v1/models", req.URL.String())
+
+	for _, protocol := range []string{APIProtocolChatCompletions, APIProtocolResponses, APIProtocolAnthropic} {
+		input.Credentials["api_protocol"] = protocol
+		account, err := buildAccountForCreate(input, nil)
+		require.NoError(t, err)
+		require.Equal(t, protocol, resolveUpstreamProtocol(account, APIProtocolChatCompletions, "model", nil))
+	}
+
+	input.Credentials["api_protocol"] = APIProtocolAdaptive
+	input.Credentials["api_base_urls"] = map[string]any{
+		APIProtocolChatCompletions: "https://relay.example.com/v1",
+		APIProtocolResponses:       "https://relay.example.com/v1",
+		APIProtocolAnthropic:       "https://relay.example.com/anthropic/v1",
+	}
+	account, err = buildAccountForCreate(input, nil)
+	require.NoError(t, err)
+	for _, protocol := range []string{APIProtocolChatCompletions, APIProtocolResponses, APIProtocolAnthropic} {
+		require.Equal(t, protocol, resolveUpstreamProtocol(account, protocol, "model", nil))
+	}
+	require.Equal(t, "https://relay.example.com/v1/responses", buildOpenAIResponsesURLForPlatform(account.Platform, account.GetCNProtocolBaseURL(APIProtocolResponses)))
+	require.Equal(t, "https://relay.example.com/anthropic/v1/messages", nativeAnthropicMessagesURL(account, account.GetCNProtocolBaseURL(APIProtocolAnthropic)))
+
+	delete(input.Credentials, "api_base_urls")
+	account, err = buildAccountForCreate(input, nil)
+	require.NoError(t, err)
+	require.Equal(t, APIProtocolChatCompletions, resolveUpstreamProtocol(account, APIProtocolResponses, "model", nil))
+	require.Equal(t, APIProtocolChatCompletions, resolveUpstreamProtocol(account, APIProtocolAnthropic, "model", nil))
 }
 
 func TestProviderProfile_ResponsesPathMatchesLegacy(t *testing.T) {

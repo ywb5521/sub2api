@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 )
 
@@ -16,12 +17,14 @@ type GroupCodexModelsManifestConfig = domain.GroupCodexModelsManifestConfig
 type ReasoningEffortMapping = domain.ReasoningEffortMapping
 
 type Group struct {
-	ID             int64
-	Name           string
-	Description    string
-	I18n           GroupI18n // 名称与描述的界面语言译文；缺失的语言沿用 Name/Description
-	Platform       string
-	RateMultiplier float64
+	ID                    int64
+	Name                  string
+	Description           string
+	I18n                  GroupI18n // 名称与描述的界面语言译文；缺失的语言沿用 Name/Description
+	Platform              string
+	RateMultiplier        float64
+	UpstreamPricing       GroupUpstreamPricing
+	UpdateUpstreamPricing bool
 	// 高峰时段倍率：peak_rate_enabled 为 true 且当前时刻处于 [PeakStart, PeakEnd) 时，
 	// token 计费倍率额外乘以 PeakRateMultiplier。详见 PeakMultiplierAt。
 	PeakRateEnabled    bool
@@ -143,6 +146,24 @@ type Group struct {
 	ActiveAccountCount      int64
 	RateLimitedAccountCount int64
 }
+
+type GroupUpstreamPricing struct {
+	AccountID   int64    `json:"account_id"`
+	Multiplier  float64  `json:"multiplier"`
+	FixedMarkup *float64 `json:"fixed_markup,omitempty"`
+}
+
+func (p GroupUpstreamPricing) equal(other GroupUpstreamPricing) bool {
+	if p.AccountID != other.AccountID || p.Multiplier != other.Multiplier {
+		return false
+	}
+	if p.FixedMarkup == nil || other.FixedMarkup == nil {
+		return p.FixedMarkup == other.FixedMarkup
+	}
+	return *p.FixedMarkup == *other.FixedMarkup
+}
+
+var ErrGroupUpstreamPricingAccount = infraerrors.BadRequest("GROUP_UPSTREAM_PRICING_ACCOUNT", "Select a bound API Key account with a valid positive upstream multiplier")
 
 // IsGroupBindableInSimpleMode is the shared policy for groups that may be
 // surfaced and bound to accounts while running in simple mode.

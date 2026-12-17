@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
@@ -102,6 +103,21 @@ func TestAccountTestService_AdaptiveChatOnlyProvidersTestChatAndAnthropicEndpoin
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_start"`))
 	require.Equal(t, 1, strings.Count(recorder.Body.String(), `"type":"test_complete"`))
 	require.Contains(t, recorder.Body.String(), "已通过原生 /v1/messages 验证")
+}
+
+func TestAccountTestService_DomesticFixedResponsesUsesSelectedEndpoint(t *testing.T) {
+	account := adaptiveCNAccountTestAccount(301, PlatformDomestic)
+	account.Credentials["api_protocol"] = APIProtocolResponses
+	account.Credentials["base_url"] = "http://responses.example/v1"
+	account.Extra = map[string]any{
+		openai_compat.ExtraKeyResponsesMode: string(openai_compat.ResponsesSupportModeForceChatCompletions),
+	}
+	svc, upstream := adaptiveCNAccountTestService(account, adaptiveCNResponsesTestResponse())
+	c, _ := newTestContext()
+
+	require.NoError(t, svc.TestAccountConnection(c, account.ID, "domestic-model", "hello", AccountTestModeDefault))
+	require.Len(t, upstream.requests, 1)
+	require.Equal(t, "http://responses.example/v1/responses", upstream.requests[0].URL.String())
 }
 
 func TestAccountTestService_AdaptiveDeepSeekAlsoTestsResponsesEndpoint(t *testing.T) {

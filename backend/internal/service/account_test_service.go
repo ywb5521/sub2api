@@ -966,13 +966,16 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 
 		baseURL := credentialAccount.GetOpenAIBaseURL()
 		if baseURL == "" {
+			if credentialAccount.IsMultiProtocolAPIKey() {
+				return s.sendErrorAndEnd(c, "No upstream Base URL configured")
+			}
 			baseURL = "https://api.openai.com"
 		}
 		normalizedBaseURL, err := s.validateUpstreamBaseURL(baseURL)
 		if err != nil {
 			return s.sendErrorAndEnd(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
-		if !openai_compat.ShouldUseResponsesAPI(account.Extra) {
+		if !credentialAccount.UsesNativeCNResponses() && !openai_compat.ShouldUseResponsesAPI(account.Extra) {
 			return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = buildOpenAIResponsesURLForPlatform(credentialAccount.Platform, normalizedBaseURL)

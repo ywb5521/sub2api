@@ -966,6 +966,21 @@ export default {
           '公开分组费率 0.8，您可以创建一个费率 0.7 的专属分组，手动分配给 VIP 用户，让他们享受更优惠的价格。'
       },
       rateMultiplierHint: '1.0 = 标准费率，0.5 = 半价，2.0 = 双倍',
+      upstreamPricing: {
+        follow: '跟随上游账号倍率',
+        following: '跟随上游',
+        source: '价格来源账号',
+        selectSource: '选择已绑定的账号',
+        mode: '加价方式',
+        multiplier: '销售加价系数',
+        fixedMarkup: '固定加值',
+        preview: '采购倍率 {source} {operator} {markup} = 分组售价 {sale}×',
+        noAccounts: '请先绑定一个具有有效计费倍率的 API Key 账号。',
+        localRate: '暂无上游探测结果，当前按本地账号计费倍率计算。',
+        hint: '优先使用探测到的上游基准倍率。启用账号的上游倍率自动探测后，分组售价会随探测结果更新。',
+        loadFailed: '无法加载分组账号',
+        invalid: '请选择已绑定的价格来源账号。加价系数至少为 1，固定加值至少为 0。',
+      },
       platforms: {
         all: '全部平台',
         anthropic: 'Anthropic',

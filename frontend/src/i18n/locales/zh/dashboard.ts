@@ -126,7 +126,7 @@ export default {
     providerHints: {
       anthropic: '选择 Anthropic / Claude 的可用分组',
       openai: '选择 OpenAI / GPT 的可用分组',
-      domestic: '包含 DeepSeek、Kimi、智谱 GLM、MiniMax',
+      domestic: '包含国内模型、DeepSeek、Kimi、智谱 GLM、MiniMax',
       other: '包含 Gemini、Grok、Antigravity、OpenCode 和混合分组'
     },
     selectGroup: '选择分组',
@@ -355,6 +355,7 @@ export default {
     cacheBreakdown: '缓存 Token 明细',
     cacheCreationTokensLabel: '缓存创建',
     cacheReadTokensLabel: '缓存读取',
+    cacheRate: '缓存',
     totalCost: '总消费',
     standardCost: '标准',
     actualCost: '实际',

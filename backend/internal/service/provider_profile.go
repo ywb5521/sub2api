@@ -1,12 +1,17 @@
 package service
 
-import "strings"
+import (
+	"strings"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
+)
 
 // ProviderEndpoints 是多协议 API Key 供应商在某个接入模式下的官方默认端点与
 // 内置分流规则。账号凭证里的 base_url / api_base_urls / protocol_rules 仍优先于这里。
 type ProviderEndpoints struct {
 	// BaseURLs 以上游协议（chat_completions / responses / anthropic）为键，
-	// 值为该协议的官方默认基址。缺少某协议的条目即表示该模式不提供该原生端点。
+	// 值为该协议的官方默认基址。空值表示需要自定义基址，缺少条目表示不支持该协议。
 	// Anthropic 基址的上游路径为 {base}/v1/messages。
 	BaseURLs map[string]string
 	// ProtocolRules 是按模型分流的内置默认表（首条命中生效）；为空表示该模式
@@ -83,7 +88,8 @@ func (p *ProviderProfile) DefaultBaseURL(mode, protocol string) string {
 
 // SupportsProtocol 报告指定接入模式是否提供该协议的原生端点。
 func (p *ProviderProfile) SupportsProtocol(mode, protocol string) bool {
-	return p.DefaultBaseURL(mode, protocol) != ""
+	_, supported := p.Endpoints(mode).BaseURLs[protocol]
+	return supported
 }
 
 // providerProfiles 是多协议 API Key 供应商的单一数据来源。新增同类供应商时在此
@@ -237,6 +243,47 @@ var providerProfiles = map[string]*ProviderProfile{
 			},
 		},
 	},
+	PlatformDomestic: {
+		Platform:      PlatformDomestic,
+		DefaultMode:   AccountModePayG,
+		Routing:       ProviderRoutingByInbound,
+		ResponsesPath: "/responses",
+		Modes: map[string]ProviderEndpoints{
+			AccountModePayG: {BaseURLs: map[string]string{
+				APIProtocolChatCompletions: "",
+				APIProtocolAnthropic:       "",
+				APIProtocolResponses:       "",
+			}},
+		},
+	},
+}
+
+func validateDomesticAccount(account *Account) error {
+	if account.Platform != PlatformDomestic {
+		return nil
+	}
+	if account.Type != AccountTypeAPIKey || strings.TrimSpace(account.GetCredential("api_key")) == "" {
+		return infraerrors.BadRequest("DOMESTIC_API_KEY_REQUIRED", "domestic model accounts require API key credentials")
+	}
+	protocol := strings.TrimSpace(account.GetCredential("api_protocol"))
+	if protocol != "" && protocol != APIProtocolAdaptive && !isNativeUpstreamProtocol(protocol) {
+		return infraerrors.BadRequest("DOMESTIC_API_PROTOCOL_INVALID", "invalid domestic model account API protocol")
+	}
+	baseURL := account.GetCredential("base_url")
+	if protocol == APIProtocolAdaptive {
+		baseURL = account.GetCNProtocolBaseURL(APIProtocolChatCompletions)
+		for _, native := range []string{APIProtocolAnthropic, APIProtocolResponses} {
+			if url := account.GetCNProtocolBaseURL(native); url != "" {
+				if _, err := urlvalidator.ValidateURLFormat(url, true); err != nil {
+					return infraerrors.BadRequest("DOMESTIC_BASE_URL_INVALID", "invalid upstream Base URL for "+native)
+				}
+			}
+		}
+	}
+	if _, err := urlvalidator.ValidateURLFormat(baseURL, true); err != nil {
+		return infraerrors.BadRequest("DOMESTIC_BASE_URL_REQUIRED", "domestic model accounts require a valid upstream Base URL")
+	}
+	return nil
 }
 
 // ollamaCloudEndpoints 是 Ollama Cloud 各额度模式共用的官方端点（Responses 为 non-stateful）。
@@ -273,7 +320,13 @@ func (a *Account) defaultProviderBaseURL(protocol string) string {
 // providerSupportsProtocol 报告账号所在供应商在其 account_mode 下是否提供该协议的原生端点。
 func (a *Account) providerSupportsProtocol(protocol string) bool {
 	profile := a.providerProfile()
-	return profile != nil && profile.SupportsProtocol(a.GetCredential("account_mode"), protocol)
+	if profile == nil || !profile.SupportsProtocol(a.GetCredential("account_mode"), protocol) {
+		return false
+	}
+	if a.Platform == PlatformDomestic && strings.TrimSpace(a.GetCredential("api_protocol")) == APIProtocolAdaptive {
+		return a.GetCNProtocolBaseURL(protocol) != ""
+	}
+	return true
 }
 
 // routesByModel 报告账号所在供应商是否按模型名分流上游协议（多模型聚合平台）。

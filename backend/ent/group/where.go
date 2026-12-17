@@ -85,6 +85,21 @@ func RateMultiplier(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRateMultiplier, v))
 }
 
+// UpstreamPricingAccountID applies equality check predicate on the "upstream_pricing_account_id" field. It's identical to UpstreamPricingAccountIDEQ.
+func UpstreamPricingAccountID(v int64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingMultiplier applies equality check predicate on the "upstream_pricing_multiplier" field. It's identical to UpstreamPricingMultiplierEQ.
+func UpstreamPricingMultiplier(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingFixedMarkup applies equality check predicate on the "upstream_pricing_fixed_markup" field. It's identical to UpstreamPricingFixedMarkupEQ.
+func UpstreamPricingFixedMarkup(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingFixedMarkup, v))
+}
+
 // PeakRateEnabled applies equality check predicate on the "peak_rate_enabled" field. It's identical to PeakRateEnabledEQ.
 func PeakRateEnabled(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldPeakRateEnabled, v))
@@ -663,6 +678,136 @@ func RateMultiplierLT(v float64) predicate.Group {
 // RateMultiplierLTE applies the LTE predicate on the "rate_multiplier" field.
 func RateMultiplierLTE(v float64) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldRateMultiplier, v))
+}
+
+// UpstreamPricingAccountIDEQ applies the EQ predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDEQ(v int64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingAccountIDNEQ applies the NEQ predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDNEQ(v int64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingAccountIDIn applies the In predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDIn(vs ...int64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldUpstreamPricingAccountID, vs...))
+}
+
+// UpstreamPricingAccountIDNotIn applies the NotIn predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDNotIn(vs ...int64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldUpstreamPricingAccountID, vs...))
+}
+
+// UpstreamPricingAccountIDGT applies the GT predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDGT(v int64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingAccountIDGTE applies the GTE predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDGTE(v int64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingAccountIDLT applies the LT predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDLT(v int64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingAccountIDLTE applies the LTE predicate on the "upstream_pricing_account_id" field.
+func UpstreamPricingAccountIDLTE(v int64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldUpstreamPricingAccountID, v))
+}
+
+// UpstreamPricingMultiplierEQ applies the EQ predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingMultiplierNEQ applies the NEQ predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingMultiplierIn applies the In predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldUpstreamPricingMultiplier, vs...))
+}
+
+// UpstreamPricingMultiplierNotIn applies the NotIn predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldUpstreamPricingMultiplier, vs...))
+}
+
+// UpstreamPricingMultiplierGT applies the GT predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingMultiplierGTE applies the GTE predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingMultiplierLT applies the LT predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingMultiplierLTE applies the LTE predicate on the "upstream_pricing_multiplier" field.
+func UpstreamPricingMultiplierLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldUpstreamPricingMultiplier, v))
+}
+
+// UpstreamPricingFixedMarkupEQ applies the EQ predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupNEQ applies the NEQ predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupIn applies the In predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldUpstreamPricingFixedMarkup, vs...))
+}
+
+// UpstreamPricingFixedMarkupNotIn applies the NotIn predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldUpstreamPricingFixedMarkup, vs...))
+}
+
+// UpstreamPricingFixedMarkupGT applies the GT predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupGTE applies the GTE predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupLT applies the LT predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupLTE applies the LTE predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldUpstreamPricingFixedMarkup, v))
+}
+
+// UpstreamPricingFixedMarkupIsNil applies the IsNil predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupIsNil() predicate.Group {
+	return predicate.Group(sql.FieldIsNull(FieldUpstreamPricingFixedMarkup))
+}
+
+// UpstreamPricingFixedMarkupNotNil applies the NotNil predicate on the "upstream_pricing_fixed_markup" field.
+func UpstreamPricingFixedMarkupNotNil() predicate.Group {
+	return predicate.Group(sql.FieldNotNull(FieldUpstreamPricingFixedMarkup))
 }
 
 // PeakRateEnabledEQ applies the EQ predicate on the "peak_rate_enabled" field.

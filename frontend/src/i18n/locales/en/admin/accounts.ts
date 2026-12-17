@@ -132,6 +132,7 @@ export default {
           adaptiveDesc: 'Uses the matching native provider endpoint for each inbound protocol, converting only when unavailable.',
           endpoints: 'Protocol endpoints',
           responsesFallbackDesc: 'Responses requests are converted to Chat Completions because this provider has no native Responses endpoint.',
+          customEndpointHint: 'Enter the Chat Completions Base URL, then add URLs for any other protocols your upstream supports. Requests for protocols with no URL are converted to Chat Completions.',
           chatCompletions: 'Chat Completions',
           chatCompletionsDesc: 'Standard OpenAI-compatible endpoint; requests in other formats are converted.',
           anthropic: 'Anthropic',

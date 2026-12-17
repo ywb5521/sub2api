@@ -14,6 +14,7 @@ const {
   getLiveCapability,
   createGroup,
   updateGroup,
+  listAccounts,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
@@ -22,6 +23,7 @@ const {
   getLiveCapability: vi.fn(),
   createGroup: vi.fn(),
   updateGroup: vi.fn(),
+  listAccounts: vi.fn(),
 }));
 
 vi.mock("@/api/admin", () => ({
@@ -40,7 +42,7 @@ vi.mock("@/api/admin", () => ({
       updateSortOrder: vi.fn(),
     },
     accounts: {
-      list: vi.fn(),
+      list: listAccounts,
       getById: vi.fn(),
     },
   },
@@ -238,6 +240,7 @@ describe("GroupsView OpenAI forced service tier", () => {
     getLiveCapability.mockReset();
     createGroup.mockReset();
     updateGroup.mockReset();
+    listAccounts.mockReset();
 
     getModelAllowlistCandidates.mockResolvedValue([]);
     getUsageSummary.mockResolvedValue([]);
@@ -252,6 +255,28 @@ describe("GroupsView OpenAI forced service tier", () => {
     expect(isOn(wrapper, "fast")).toBe(false);
     expect(isOn(wrapper, "ultrafast")).toBe(false);
 
+    wrapper.unmount();
+  });
+
+  it("uses the probed base rate in the preview and submits fixed markup", async () => {
+    listAccounts.mockResolvedValue({ items: [{
+      id: 3, name: "Upstream", rate_multiplier: 1,
+      extra: { upstream_billing_probe: { data: { billing_scope: "token", resolved_rate_multiplier: 0.15 } } },
+    }], pages: 1 });
+    const wrapper = await openEditDialog({
+      ...sourceGroup, platform: "domestic", rate_multiplier: 0.1875,
+      upstream_pricing: { account_id: 3, multiplier: 1.25 },
+    });
+    const markupMode = wrapper.findAll("select").find(select => select.find('option[value="fixed"]').exists());
+    expect(markupMode).toBeDefined();
+    expect(wrapper.get('option[value="3"]').text()).toContain("0.15×");
+    await markupMode!.setValue("fixed");
+    const fixedMarkup = wrapper.get('input[type="number"][max="999999.9999"]');
+    await fixedMarkup.setValue(0.25);
+    expect(await submit(wrapper)).toMatchObject({
+      rate_multiplier: undefined,
+      upstream_pricing: { account_id: 3, multiplier: 1, fixed_markup: 0.25 },
+    });
     wrapper.unmount();
   });
 

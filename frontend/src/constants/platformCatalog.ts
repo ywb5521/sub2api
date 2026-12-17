@@ -23,7 +23,7 @@ export interface ProviderProtocolRule {
 
 export interface ProviderModeInfo {
   mode: string
-  /** 以上游协议为键的官方默认基址；缺少某协议即该模式不提供该原生端点。 */
+  /** 以上游协议为键的官方默认基址。空值需要自定义基址，缺少条目表示不支持该协议。 */
   base_urls: Partial<Record<string, string>>
   protocol_rules?: ProviderProtocolRule[]
 }

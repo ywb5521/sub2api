@@ -78,6 +78,7 @@
     <rect x="36.8008" y="44.8008" width="9.6" height="28.8" rx="4.8" />
   </svg>
   <!-- Composite group icon -->
+  <Icon v-else-if="platform === 'domestic'" name="cpu" :size="size" aria-hidden="true" />
   <svg v-else-if="platform === 'composite'" :class="sizeClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
     <circle cx="6" cy="12" r="3" />
     <circle cx="18" cy="6" r="3" />
@@ -94,6 +95,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import Icon from '@/components/icons/Icon.vue'
 import type { GroupPlatform } from '@/types'
 
 interface Props {

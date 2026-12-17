@@ -284,11 +284,49 @@ func (r *groupRepository) GetByIDLite(ctx context.Context, id int64) (*service.G
 }
 
 func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) error {
+	if !groupIn.UpdateUpstreamPricing || groupIn.UpstreamPricing.AccountID == 0 || dbent.TxFromContext(ctx) != nil {
+		return r.updateGroup(ctx, groupIn)
+	}
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := r.updateGroup(dbent.NewTxContext(ctx, tx), groupIn); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *groupRepository) updateGroup(ctx context.Context, groupIn *service.Group) error {
+	client := clientFromContext(ctx, r.client)
+	if groupIn.UpdateUpstreamPricing && groupIn.UpstreamPricing.AccountID > 0 {
+		// Match the lock order of the account-rate trigger.
+		rows, err := client.QueryContext(ctx, `
+			SELECT a.id FROM accounts a JOIN account_groups ag ON ag.account_id = a.id
+			WHERE a.id = $1 AND ag.group_id = $2 AND a.deleted_at IS NULL AND a.type = 'apikey'
+				AND (a.platform = $3 OR $3 = 'composite')
+				AND group_upstream_sale_rate(a.rate_multiplier, a.extra, $4::numeric(10,4), $5::numeric(10,4)) BETWEEN 0.0001 AND 999999.9999
+			FOR SHARE OF a`, groupIn.UpstreamPricing.AccountID, groupIn.ID, groupIn.Platform, groupIn.UpstreamPricing.Multiplier, groupIn.UpstreamPricing.FixedMarkup)
+		if err != nil {
+			return err
+		}
+		found := rows.Next()
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if !found {
+			return service.ErrGroupUpstreamPricingAccount
+		}
+	}
 	modelPricing, err := json.Marshal(groupIn.ModelPricing)
 	if err != nil {
 		return fmt.Errorf("marshal group model pricing: %w", err)
 	}
-	builder := r.client.Group.UpdateOneID(groupIn.ID).
+	builder := client.Group.UpdateOneID(groupIn.ID).
 		SetName(groupIn.Name).
 		SetDescription(groupIn.Description).
 		SetPlatform(groupIn.Platform).
@@ -343,6 +381,16 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
 		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
+
+	if groupIn.UpdateUpstreamPricing {
+		builder.SetUpstreamPricingAccountID(groupIn.UpstreamPricing.AccountID).
+			SetUpstreamPricingMultiplier(groupIn.UpstreamPricing.Multiplier)
+		if groupIn.UpstreamPricing.FixedMarkup == nil {
+			builder.ClearUpstreamPricingFixedMarkup()
+		} else {
+			builder.SetUpstreamPricingFixedMarkup(*groupIn.UpstreamPricing.FixedMarkup)
+		}
+	}
 
 	// 显式处理可空字段：nil 需要 clear，非 nil 需要 set。
 	if groupIn.DailyLimitUSD != nil {
@@ -450,7 +498,20 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		return translatePersistenceError(err, service.ErrGroupNotFound, service.ErrGroupExists)
 	}
 	groupIn.UpdatedAt = updated.UpdatedAt
-	if err := enqueueSchedulerOutbox(ctx, r.sql, service.SchedulerOutboxEventGroupChanged, nil, &groupIn.ID, nil); err != nil {
+	groupIn.RateMultiplier = updated.RateMultiplier
+	groupIn.UpstreamPricing = service.GroupUpstreamPricing{
+		AccountID:   updated.UpstreamPricingAccountID,
+		Multiplier:  updated.UpstreamPricingMultiplier,
+		FixedMarkup: updated.UpstreamPricingFixedMarkup,
+	}
+	var outboxExecutor sqlExecutor = r.sql
+	if dbent.TxFromContext(ctx) != nil {
+		outboxExecutor = client
+	}
+	if err := enqueueSchedulerOutbox(ctx, outboxExecutor, service.SchedulerOutboxEventGroupChanged, nil, &groupIn.ID, nil); err != nil {
+		if dbent.TxFromContext(ctx) != nil {
+			return err
+		}
 		logger.LegacyPrintf("repository.group", "[SchedulerOutbox] enqueue group update failed: group=%d err=%v", groupIn.ID, err)
 	}
 	return nil

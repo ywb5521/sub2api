@@ -223,6 +223,30 @@ func TestAdaptiveProtocolRoutesDeepSeekResponsesToNativeResponses(t *testing.T) 
 	require.False(t, gjson.GetBytes(upstream.lastBody, "instructions").Exists())
 }
 
+func TestAdaptiveDomesticRoutesToConfiguredEndpoints(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range cnProtocolIngressCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := &httpUpstreamRecorder{err: errors.New("stop after capture")}
+			svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
+			account := adaptiveProtocolTestAccount(PlatformDomestic, map[string]any{
+				APIProtocolChatCompletions: "http://chat.example/v1",
+				APIProtocolAnthropic:       "http://anthropic.example/v1",
+				APIProtocolResponses:       "http://responses.example/v1",
+			})
+			want := map[string]string{
+				"/v1/chat/completions": "http://chat.example/v1/chat/completions",
+				"/v1/messages":         "http://anthropic.example/v1/messages",
+				"/v1/responses":        "http://responses.example/v1/responses",
+			}
+			err := tc.forward(svc, adaptiveProtocolTestContext(tc.path, tc.body), account, tc.body)
+			require.Error(t, err)
+			require.NotNil(t, upstream.lastReq)
+			require.Equal(t, want[tc.path], upstream.lastReq.URL.String())
+		})
+	}
+}
+
 func TestFixedCNChatProtocolOverridesStaleResponsesMode(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, tc := range cnProtocolIngressCases() {

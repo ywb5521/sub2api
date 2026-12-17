@@ -35,7 +35,7 @@ type ProviderProfileInfo struct {
 	Modes []ProviderModeInfo `json:"modes"`
 }
 
-// ProviderModeInfo 是某接入模式的默认端点；BaseURLs 缺少某协议即该模式不提供该原生端点。
+// ProviderModeInfo 是某接入模式的默认端点。空值需要自定义基址，缺少条目表示不支持该协议。
 type ProviderModeInfo struct {
 	Mode          string            `json:"mode"`
 	BaseURLs      map[string]string `json:"base_urls"`

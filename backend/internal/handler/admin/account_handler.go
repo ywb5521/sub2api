@@ -2837,7 +2837,7 @@ func (h *AccountHandler) GetAvailableModels(c *gin.Context) {
 
 func (h *AccountHandler) respondAvailableModels(c *gin.Context, account *service.Account) {
 	// Handle OpenAI accounts
-	if account.IsOpenAI() {
+	if account.IsOpenAI() || account.Platform == service.PlatformDomestic {
 		// Prefer the shared, account-keyed upstream catalog. If discovery fails,
 		// retain the legacy local catalog below so the test dialog remains usable.
 		if h.accountTestService != nil {
@@ -2854,6 +2854,10 @@ func (h *AccountHandler) respondAvailableModels(c *gin.Context, account *service
 
 		mapping := account.GetModelMapping()
 		if len(mapping) == 0 {
+			if account.Platform == service.PlatformDomestic {
+				response.Success(c, []openai.Model{})
+				return
+			}
 			response.Success(c, openai.DefaultModels)
 			return
 		}

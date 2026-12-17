@@ -263,10 +263,13 @@
             </div>
           </template>
 
-          <template #cell-rate_multiplier="{ value }">
+          <template #cell-rate_multiplier="{ value, row }">
             <span class="text-sm text-gray-700 dark:text-gray-300"
               >{{ value }}x</span
             >
+            <span v-if="row.upstream_pricing" class="ml-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.upstreamPricing.following") }}
+            </span>
           </template>
 
           <template #cell-is_exclusive="{ value }">
@@ -2203,12 +2206,64 @@
           <input
             v-model.number="editForm.rate_multiplier"
             type="number"
-            step="0.001"
-            min="0.001"
+            step="0.0001"
+            min="0.0001"
+            :disabled="followUpstreamPricing"
             required
             class="input"
             data-tour="group-form-multiplier"
           />
+        </div>
+        <div class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+          <div class="flex items-center justify-between gap-3">
+            <label id="group-upstream-pricing-label" class="text-sm font-medium">
+              {{ t("admin.groups.upstreamPricing.follow") }}
+            </label>
+            <Toggle v-model="followUpstreamPricing" aria-labelledby="group-upstream-pricing-label" />
+          </div>
+          <template v-if="followUpstreamPricing">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block">
+                <span class="input-label">{{ t("admin.groups.upstreamPricing.source") }}</span>
+                <select v-model.number="editUpstreamPricing.account_id" required class="input" :disabled="loadingUpstreamPricingAccounts">
+                  <option :value="0" disabled>{{ t("admin.groups.upstreamPricing.selectSource") }}</option>
+                  <option v-if="editUpstreamPricing.account_id && !selectedUpstreamPricingAccount" :value="editUpstreamPricing.account_id">
+                    #{{ editUpstreamPricing.account_id }}
+                  </option>
+                  <option v-for="account in upstreamPricingAccounts" :key="account.id" :value="account.id">
+                    {{ account.name }} · {{ account.baseRate }}×
+                  </option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t("admin.groups.upstreamPricing.mode") }}</span>
+                <select v-model="upstreamMarkupMode" class="input">
+                  <option value="factor">{{ t("admin.groups.upstreamPricing.multiplier") }}</option>
+                  <option value="fixed">{{ t("admin.groups.upstreamPricing.fixedMarkup") }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="input-label">{{ t(upstreamMarkupMode === "fixed" ? "admin.groups.upstreamPricing.fixedMarkup" : "admin.groups.upstreamPricing.multiplier") }}</span>
+                <input v-if="upstreamMarkupMode === 'fixed'" v-model.number="editUpstreamPricing.fixed_markup" required type="number" min="0" max="999999.9999" step="0.0001" class="input" />
+                <input v-else v-model.number="editUpstreamPricing.multiplier" required type="number" min="1" max="999999.9999" step="0.0001" class="input" />
+              </label>
+            </div>
+            <p v-if="selectedUpstreamPricingAccount" class="text-sm tabular-nums text-gray-700 dark:text-gray-200">
+              {{ t("admin.groups.upstreamPricing.preview", {
+                source: selectedUpstreamPricingAccount.baseRate,
+                operator: upstreamMarkupMode === "fixed" ? "+" : "×",
+                markup: activeUpstreamMarkup,
+                sale: previewUpstreamSaleRate,
+              }) }}
+            </p>
+            <p v-if="selectedUpstreamPricingAccount && !selectedUpstreamPricingAccount.probed" class="input-hint">
+              {{ t("admin.groups.upstreamPricing.localRate") }}
+            </p>
+            <p v-if="!loadingUpstreamPricingAccounts && upstreamPricingAccounts.length === 0" class="input-hint">
+              {{ t("admin.groups.upstreamPricing.noAccounts") }}
+            </p>
+            <p class="input-hint">{{ t("admin.groups.upstreamPricing.hint") }}</p>
+          </template>
         </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
@@ -4208,6 +4263,7 @@ import type {
   CompositeRouteMatchType,
   GroupI18n,
   GroupPlatform,
+  GroupUpstreamPricing,
   SubscriptionType,
 } from "@/types";
 import {
@@ -5240,6 +5296,52 @@ const convertApiFormatToRoutingRules = async (
   return rules;
 };
 
+const followUpstreamPricing = ref(false);
+const upstreamMarkupMode = ref<"factor" | "fixed">("factor");
+const editUpstreamPricing = reactive({ account_id: 0, multiplier: 1, fixed_markup: 0 });
+const upstreamPricingAccounts = ref<{ id: number; name: string; baseRate: number; probed: boolean }[]>([]);
+const loadingUpstreamPricingAccounts = ref(false);
+const selectedUpstreamPricingAccount = computed(() =>
+  upstreamPricingAccounts.value.find(account => account.id === editUpstreamPricing.account_id),
+);
+const activeUpstreamMarkup = computed(() => upstreamMarkupMode.value === "fixed"
+  ? editUpstreamPricing.fixed_markup : editUpstreamPricing.multiplier);
+const previewUpstreamSaleRate = computed(() => {
+  const baseRate = selectedUpstreamPricingAccount.value?.baseRate ?? 0;
+  const rate = upstreamMarkupMode.value === "fixed"
+    ? baseRate + activeUpstreamMarkup.value : baseRate * activeUpstreamMarkup.value;
+  return Number(rate.toFixed(4));
+});
+
+watch([showEditModal, followUpstreamPricing], async ([open, follow], _previous, onCleanup) => {
+  if (!open || !follow || !editingGroup.value) return;
+  const groupID = String(editingGroup.value.id);
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  upstreamPricingAccounts.value = [];
+  loadingUpstreamPricingAccounts.value = true;
+  try {
+    for (let page = 1; ; page++) {
+      const result = await adminAPI.accounts.list(page, 100, { group: groupID, type: "apikey", lite: "1" }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      upstreamPricingAccounts.value.push(...result.items.flatMap(account => {
+        const billing = account.extra?.upstream_billing_probe?.data;
+        const declared = billing?.resolved_rate_multiplier;
+        const probed = billing?.billing_scope === "token" && typeof declared === "number" && Number.isFinite(declared) && declared >= 0;
+        const baseRate = probed ? declared : account.rate_multiplier;
+        return typeof baseRate === "number" && Number.isFinite(baseRate) && baseRate >= 0
+          ? [{ id: account.id, name: account.name, baseRate, probed }]
+          : [];
+      }));
+      if (result.items.length === 0 || page >= result.pages) break;
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) appStore.showError(t("admin.groups.upstreamPricing.loadFailed"));
+  } finally {
+    if (!controller.signal.aborted) loadingUpstreamPricingAccounts.value = false;
+  }
+});
+
 const editForm = reactive({
   name: "",
   description: "",
@@ -6018,6 +6120,11 @@ const handleEdit = async (group: AdminGroup) => {
   );
   editForm.platform = group.platform;
   editForm.rate_multiplier = group.rate_multiplier;
+  followUpstreamPricing.value = !!group.upstream_pricing;
+  editUpstreamPricing.account_id = group.upstream_pricing?.account_id ?? 0;
+  editUpstreamPricing.multiplier = group.upstream_pricing?.multiplier ?? 1;
+  editUpstreamPricing.fixed_markup = group.upstream_pricing?.fixed_markup ?? 0;
+  upstreamMarkupMode.value = group.upstream_pricing?.fixed_markup == null ? "factor" : "fixed";
   editForm.is_exclusive = group.is_exclusive;
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
@@ -6182,6 +6289,15 @@ const closeEditModal = () => {
 
 const handleUpdateGroup = async () => {
   if (!editingGroup.value) return;
+  const fixedMarkup = upstreamMarkupMode.value === "fixed";
+  const markup = activeUpstreamMarkup.value;
+  if (followUpstreamPricing.value && (
+    editUpstreamPricing.account_id <= 0 || !Number.isFinite(markup) ||
+    markup < (fixedMarkup ? 0 : 1) || markup > 999999.9999
+  )) {
+    appStore.showError(t("admin.groups.upstreamPricing.invalid"));
+    return;
+  }
   if (!editForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
     return;
@@ -6219,8 +6335,13 @@ const handleUpdateGroup = async () => {
   submitting.value = true;
   try {
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
+    const upstreamPricing: GroupUpstreamPricing | undefined = followUpstreamPricing.value
+      ? { account_id: editUpstreamPricing.account_id, multiplier: fixedMarkup ? 1 : markup, fixed_markup: fixedMarkup ? markup : undefined }
+      : editingGroup.value.upstream_pricing ? { account_id: 0, multiplier: 1 } : undefined;
     const payload = {
       ...editForm,
+      rate_multiplier: followUpstreamPricing.value ? undefined : editForm.rate_multiplier,
+      upstream_pricing: upstreamPricing,
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,
