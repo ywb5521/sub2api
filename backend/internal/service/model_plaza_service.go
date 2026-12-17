@@ -25,7 +25,9 @@ type PlazaModel struct {
 	Name     string
 	Platform string
 	// Vendor 模型厂商品牌（由模型名前缀推导），用于广场的厂商筛选与标识。
-	Vendor          string
+	Vendor string
+	// Currency 价格币种：国产模型为 CNY，海外模型为 USD。
+	Currency        string
 	Pricing         *ChannelModelPricing
 	OfficialPricing *PlazaOfficialPricing
 	// fromAccountModel 标记该模型来自分组账号的 model_mapping（而非渠道配置）。
@@ -287,6 +289,18 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 				s.fillDisplayPricing(ctx, m, g)
 			}
 			m.Vendor = plazaModelVendor(m.Name)
+			m.Currency = ModelBillingCurrency(m.Name)
+			// 目录价格是美元口径；国产模型在用户侧按人民币原价计费/展示，
+			// 与 BillingService 的扣费折算保持同一汇率。
+			if m.Currency == CurrencyCNY {
+				rate := s.cnyRate()
+				// 只有目录价（账号模型无渠道/分组价卡）才折算人民币；
+				// 运营者显式价卡按录入币种展示，官方参考价始终按人民币披露。
+				if m.fromAccountModel && matchGroupModelPricing(g, m.Name) == nil {
+					m.Pricing = scaleChannelPricingForPlaza(m.Pricing, rate)
+				}
+				m.OfficialPricing = scaleOfficialPricingForPlaza(m.OfficialPricing, rate)
+			}
 		}
 		out = append(out, *pg)
 	}
@@ -328,6 +342,75 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 		}
 	}
 	m.Pricing = plazaImageDisplayPricing(m.Pricing, g)
+}
+
+// cnyRate 返回人民币折算率；测试等无 BillingService 的场景使用目录默认口径。
+func (s *ModelPlazaService) cnyRate() float64 {
+	if s.billingService != nil {
+		return s.billingService.BillingCNYRate()
+	}
+	return DefaultCNYPerUSD
+}
+
+func scalePlazaPricePtr(p *float64, rate float64) *float64 {
+	if p == nil || rate == 1 {
+		return p
+	}
+	v := *p * rate
+	return &v
+}
+
+func scalePlazaIntervals(in []PricingInterval, rate float64) []PricingInterval {
+	if len(in) == 0 || rate == 1 {
+		return in
+	}
+	out := make([]PricingInterval, len(in))
+	copy(out, in)
+	for i := range out {
+		out[i].InputPrice = scalePlazaPricePtr(out[i].InputPrice, rate)
+		out[i].OutputPrice = scalePlazaPricePtr(out[i].OutputPrice, rate)
+		out[i].CacheWritePrice = scalePlazaPricePtr(out[i].CacheWritePrice, rate)
+		out[i].CacheWrite1hPrice = scalePlazaPricePtr(out[i].CacheWrite1hPrice, rate)
+		out[i].CacheWrite12hPrice = scalePlazaPricePtr(out[i].CacheWrite12hPrice, rate)
+		out[i].CacheReadPrice = scalePlazaPricePtr(out[i].CacheReadPrice, rate)
+		out[i].PerRequestPrice = scalePlazaPricePtr(out[i].PerRequestPrice, rate)
+	}
+	return out
+}
+
+// scaleChannelPricingForPlaza 克隆后按汇率放大，避免污染共享的渠道/分组价卡。
+func scaleChannelPricingForPlaza(p *ChannelModelPricing, rate float64) *ChannelModelPricing {
+	if p == nil || rate == 1 {
+		return p
+	}
+	out := *p
+	out.InputPrice = scalePlazaPricePtr(p.InputPrice, rate)
+	out.OutputPrice = scalePlazaPricePtr(p.OutputPrice, rate)
+	out.CacheWritePrice = scalePlazaPricePtr(p.CacheWritePrice, rate)
+	out.CacheWrite1hPrice = scalePlazaPricePtr(p.CacheWrite1hPrice, rate)
+	out.CacheWrite12hPrice = scalePlazaPricePtr(p.CacheWrite12hPrice, rate)
+	out.CacheReadPrice = scalePlazaPricePtr(p.CacheReadPrice, rate)
+	out.ImageInputPrice = scalePlazaPricePtr(p.ImageInputPrice, rate)
+	out.ImageOutputPrice = scalePlazaPricePtr(p.ImageOutputPrice, rate)
+	out.PerRequestPrice = scalePlazaPricePtr(p.PerRequestPrice, rate)
+	out.Intervals = scalePlazaIntervals(p.Intervals, rate)
+	return &out
+}
+
+// scaleOfficialPricingForPlaza 克隆后按汇率放大，避免污染共享的官方价 memo。
+func scaleOfficialPricingForPlaza(o *PlazaOfficialPricing, rate float64) *PlazaOfficialPricing {
+	if o == nil || rate == 1 {
+		return o
+	}
+	out := *o
+	out.InputPrice = scalePlazaPricePtr(o.InputPrice, rate)
+	out.OutputPrice = scalePlazaPricePtr(o.OutputPrice, rate)
+	out.CacheWritePrice = scalePlazaPricePtr(o.CacheWritePrice, rate)
+	out.CacheWrite1hPrice = scalePlazaPricePtr(o.CacheWrite1hPrice, rate)
+	out.CacheWrite12hPrice = scalePlazaPricePtr(o.CacheWrite12hPrice, rate)
+	out.CacheReadPrice = scalePlazaPricePtr(o.CacheReadPrice, rate)
+	out.Intervals = scalePlazaIntervals(o.Intervals, rate)
+	return &out
 }
 
 // plazaPricingFromOfficial 用官方参考价生成展示基准价：前端实付列 = 该价 × 分组倍率。

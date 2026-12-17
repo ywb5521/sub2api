@@ -7039,5 +7039,97 @@
         ],
         "supports_vision": true,
         "supports_prompt_caching": true
+    },
+    "qwen3.8-max": {
+        "cache_creation_input_token_cost": 2.0833333333e-06,
+        "cache_read_input_token_cost": 2.0833333333e-07,
+        "input_cost_per_token": 1.6666666667e-06,
+        "litellm_provider": "dashscope",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat",
+        "output_cost_per_token": 5e-06,
+        "source": "https://www.qianwenai.com/models/qwen3.8-max",
+        "supports_prompt_caching": true,
+        "supports_vision": true
+    },
+    "qwen3.8-flash": {
+        "cache_creation_input_token_cost": 1.7361111111e-07,
+        "cache_read_input_token_cost": 1.3888888889e-08,
+        "input_cost_per_token": 1.1111111111e-07,
+        "litellm_provider": "dashscope",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat",
+        "output_cost_per_token": 3.75e-07,
+        "source": "https://www.qianwenai.com/models/qwen3.8-flash",
+        "supports_prompt_caching": true,
+        "supports_vision": true
+    },
+    "hy3": {
+        "cache_read_input_token_cost": 3.4722222222e-08,
+        "input_cost_per_token": 1.3888888889e-07,
+        "litellm_provider": "tencent",
+        "max_input_tokens": 262144,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 5.5555555556e-07,
+        "source": "https://cloud.tencent.com/document/product/1823/130055",
+        "supports_prompt_caching": true
+    },
+    "hy4-preview": {
+        "cache_read_input_token_cost": 4.1666666667e-08,
+        "input_cost_per_token": 8.3333333333e-07,
+        "litellm_provider": "tencent",
+        "max_input_tokens": 262144,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 2.5e-06,
+        "source": "https://cloud.tencent.com/document/product/1823/130055",
+        "supports_prompt_caching": true
+    },
+    "mimo-v2.5": {
+        "cache_read_input_token_cost": 2.7777777778e-09,
+        "input_cost_per_token": 1.3888888889e-07,
+        "litellm_provider": "xiaomi",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 2.7777777778e-07,
+        "source": "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go",
+        "supports_prompt_caching": true
+    },
+    "mimo-v2.5-pro": {
+        "cache_read_input_token_cost": 3.4722222222e-09,
+        "input_cost_per_token": 4.1666666667e-07,
+        "litellm_provider": "xiaomi",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 8.3333333333e-07,
+        "source": "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go",
+        "supports_prompt_caching": true
+    },
+    "mimo-v2.6-flash": {
+        "cache_read_input_token_cost": 2.7777777778e-09,
+        "input_cost_per_token": 1.3888888889e-07,
+        "litellm_provider": "xiaomi",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 2.7777777778e-07,
+        "source": "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go",
+        "supports_prompt_caching": true
+    },
+    "mimo-v2.6-pro": {
+        "cache_read_input_token_cost": 3.4722222222e-09,
+        "input_cost_per_token": 4.1666666667e-07,
+        "litellm_provider": "xiaomi",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "output_cost_per_token": 8.3333333333e-07,
+        "source": "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go",
+        "supports_prompt_caching": true
     }
 }

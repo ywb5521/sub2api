@@ -1189,6 +1189,13 @@ pricing:
   # DeepSeek 的输入/输出/缓存读单价若在此显式设为非负值（含 0），按该价计费，
   # 不叠加官方高峰倍率；省略或 null 的字段仍按官方默认价与峰谷规则计费。
   # override_file: "./data/model_pricing_overrides.json"
+  # CNY per USD conversion for domestic (Chinese) models. Catalog prices are in
+  # USD; user balance is denominated in CNY, so domestic models are billed and
+  # displayed at catalog price x this rate. Overseas models (GPT/Claude/Gemini/
+  # Grok/...) stay in USD. Explicit group/channel price cards are not converted.
+  # 国产模型人民币/美元折算率：目录价格以美元计价，国产模型按此汇率还原为人民币
+  # 计费与展示；海外模型仍按美元。分组/渠道显式价卡不做折算。
+  cny_rate: 7.2
   # Update interval in hours
   # 更新间隔（小时）
   update_interval_hours: 24

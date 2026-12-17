@@ -218,6 +218,8 @@ type CostBreakdown struct {
 	ActualCost                float64 // 应用倍率后的实际费用
 	BillingMode               string  // 计费模式（"token"/"per_request"/"image"），由 CalculateCostUnified 填充
 	LongContextBillingApplied bool
+	// Currency 费用币种：国产模型为 CNY（目录美元价按汇率折算），海外模型为 USD。
+	Currency string
 }
 
 func applyCostBreakdownMultiplier(cost *CostBreakdown, multiplier float64) {
@@ -1898,7 +1900,7 @@ func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, 
 		}
 		breakdown := s.computeTokenBreakdown(pricing, input.Tokens, input.RateMultiplier, input.ServiceTier, applyLongContextBilling && !input.DisableModelLongContextPricing)
 		applyCostBreakdownMultiplier(breakdown, reasoningEffortBillingMultiplier(input.ReasoningEffort, pricing.ReasoningEffortMultipliers))
-		return breakdown, nil
+		return s.applyBillingCurrency(breakdown, input.Model, ModelBillingCurrency(input.Model) == CurrencyCNY, true), nil
 	}
 
 	// 优先使用预解析结果，避免重复 Resolve 调用
@@ -1932,6 +1934,12 @@ func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, 
 		if breakdown.BillingMode == "" {
 			breakdown.BillingMode = string(BillingModeToken)
 		}
+		// 分组/渠道显式价卡由运营者按目标币种录入，不再按目录汇率放大。
+		domestic := ModelBillingCurrency(input.Model) == CurrencyCNY
+		if !domestic && input.Group != nil {
+			domestic = isDomesticPlatform(input.Group.Platform)
+		}
+		breakdown = s.applyBillingCurrency(breakdown, input.Model, domestic, resolved.Source != PricingSourceGroup && resolved.Source != PricingSourceChannel)
 	}
 	return breakdown, err
 }
@@ -2258,7 +2266,8 @@ func (s *BillingService) calculateCostInternalWithPolicy(
 		return nil, err
 	}
 
-	return s.computeTokenBreakdown(pricing, tokens, rateMultiplier, serviceTier, longContextBillingEnabled), nil
+	breakdown := s.computeTokenBreakdown(pricing, tokens, rateMultiplier, serviceTier, longContextBillingEnabled)
+	return s.applyBillingCurrency(breakdown, model, ModelBillingCurrency(model) == CurrencyCNY, channelPricing == nil), nil
 }
 
 // applyModelSpecificPricingPolicy 对目录数据做模型特定修正：DeepSeek 官方价

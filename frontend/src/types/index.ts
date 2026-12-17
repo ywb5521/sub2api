@@ -1880,6 +1880,8 @@ export interface UsageLog {
   cache_read_cost: number
   total_cost: number
   actual_cost: number
+  /** 费用币种：国产模型 CNY，海外模型 USD。 */
+  currency?: 'CNY' | 'USD'
   rate_multiplier: number
   long_context_billing_applied: boolean
   billing_type: number

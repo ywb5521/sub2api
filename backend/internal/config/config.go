@@ -759,6 +759,9 @@ type PricingConfig struct {
 	FallbackFile string `mapstructure:"fallback_file"`
 	// 覆盖补丁文件路径（可选）：条目按字段浅合并覆盖目录/回退数据，优先级最高
 	OverrideFile string `mapstructure:"override_file"`
+	// CNYRate 国产模型人民币/美元折算率。目录价格以美元计价；国产模型计费与展示
+	// 会按此汇率还原为人民币（余额 1:1 为人民币）。<=0 时使用 7.2。
+	CNYRate float64 `mapstructure:"cny_rate"`
 	// 更新间隔（小时）
 	UpdateIntervalHours int `mapstructure:"update_interval_hours"`
 	// 哈希校验间隔（分钟）
@@ -2484,6 +2487,7 @@ func setDefaults() {
 	viper.SetDefault("pricing.data_dir", "./data")
 	viper.SetDefault("pricing.fallback_file", "./resources/model-pricing/model_prices_and_context_window.json")
 	viper.SetDefault("pricing.override_file", "")
+	viper.SetDefault("pricing.cny_rate", 7.2)
 	viper.SetDefault("pricing.update_interval_hours", 24)
 	viper.SetDefault("pricing.hash_check_interval_minutes", 10)
 

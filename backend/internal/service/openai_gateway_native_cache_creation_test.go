@@ -219,8 +219,10 @@ func assertNativeCacheRecordUsageWithSettings(t *testing.T, result *OpenAIForwar
 	require.InDelta(t, cacheCost, usageRepo.lastLog.CacheCreationCost, 1e-12)
 	totalCost := float64(uncachedInput)*0.001 + float64(result.Usage.OutputTokens)*0.002 + float64(result.Usage.CacheReadInputTokens)*0.0001 + cacheCost
 	require.InDelta(t, totalCost, usageRepo.lastLog.TotalCost, 1e-12)
-	require.InDelta(t, totalCost*0.5, usageRepo.lastLog.ActualCost, 1e-12)
-	require.InDelta(t, totalCost*0.5, billingRepo.lastCmd.BalanceCost, 1e-12)
+	// kimi-k3 是国产模型：用户实付按目录美元价 × 汇率折算为人民币；上游成本保持美元。
+	expectedActual := totalCost * 0.5 * DefaultCNYPerUSD
+	require.InDelta(t, expectedActual, usageRepo.lastLog.ActualCost, 1e-12)
+	require.InDelta(t, expectedActual, billingRepo.lastCmd.BalanceCost, 1e-12)
 	require.NotNil(t, usageRepo.lastLog.AccountStatsCost)
 	require.InDelta(t, totalCost*10, *usageRepo.lastLog.AccountStatsCost, 1e-12)
 }

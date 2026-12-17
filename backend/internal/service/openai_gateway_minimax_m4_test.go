@@ -65,6 +65,7 @@ func TestMiniMaxM4ResponsesStreamRecordsMaxAndBillsTokens(t *testing.T) {
 	assert.InDelta(t, 0.00032, log.InputCost, 1e-12)
 	assert.InDelta(t, 0.00093, log.OutputCost, 1e-12)
 	assert.InDelta(t, 0.00004, log.CacheReadCost, 1e-12)
-	assert.InDelta(t, 0.00129, log.ActualCost, 1e-12)
-	assert.InDelta(t, 0.00129, billingRepo.lastCmd.BalanceCost, 1e-12)
+	// MiniMax 为国产模型：上游成本按美元记录，用户实付按人民币折算。
+	assert.InDelta(t, 0.00129*DefaultCNYPerUSD, log.ActualCost, 1e-12)
+	assert.InDelta(t, 0.00129*DefaultCNYPerUSD, billingRepo.lastCmd.BalanceCost, 1e-12)
 }

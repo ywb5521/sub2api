@@ -65,9 +65,11 @@ type modelPlazaTimePricing struct {
 
 // modelPlazaModel 广场模型条目：实收口径展示定价（白名单形态）+ 官方参考价。
 type modelPlazaModel struct {
-	Name            string                     `json:"name"`
-	Platform        string                     `json:"platform"`
-	Vendor          string                     `json:"vendor,omitempty"`
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	Vendor   string `json:"vendor,omitempty"`
+	// Currency 价格币种（CNY/USD）：国产模型为 CNY，前端据此显示 ¥/$。
+	Currency        string                     `json:"currency"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
 	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
 	// LongContextBasis 多档时的计价基准："whole_request"（整单按档）| "marginal"（仅超出部分）。
@@ -207,6 +209,7 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 			Name:             m.Name,
 			Platform:         m.Platform,
 			Vendor:           m.Vendor,
+			Currency:         m.Currency,
 			Pricing:          toUserPricing(m.Pricing),
 			OfficialPricing:  toModelPlazaOfficialPricing(m.OfficialPricing),
 			LongContextBasis: string(m.LongContextBasis),
