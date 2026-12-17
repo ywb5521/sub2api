@@ -32,8 +32,7 @@ type PlazaModel struct {
 	Currency        string
 	Pricing         *ChannelModelPricing
 	OfficialPricing *PlazaOfficialPricing
-	// fromAccountModel 标记该模型来自分组账号的 model_mapping（而非渠道配置）。
-	// 这类模型没有渠道卖价，展示价按官方原价 × 分组倍率计算。
+	// fromAccountModel 标记由分组账号补充的模型，可能来自默认目录。
 	fromAccountModel bool
 	// LongContextBasis 多档时的计价基准（整单 / 仅超出部分），单档为空。
 	LongContextBasis ContextPricingBasis
@@ -43,9 +42,7 @@ type PlazaModel struct {
 
 // PlazaGroup 模型广场中以分组为顶层的条目。
 //
-// 与 AvailableGroupRef 相比多了 Description 与 Models；Models 来自该分组关联渠道的
-// 支持模型（普通分组按分组平台隔离，Composite 分组展开关联渠道已配置的
-// 具体平台），与「可用渠道」页口径一致。
+// Models 汇总关联渠道、分组价卡和账号提供的模型。组合分组按具体平台区分同名模型。
 type PlazaGroup struct {
 	ID                 int64
 	Name               string
@@ -71,15 +68,12 @@ type PlazaGroup struct {
 	Models                    []PlazaModel
 }
 
-// ModelPlazaService 聚合模型广场数据。
-//
-// 模型枚举来自渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
-// 查询给出（与扣费走同一条解析链与计费函数），图片/按次模型沿用渠道/分组档位价。
 // PlazaAccountRepository 是模型广场枚举分组账号模型所需的最小账号仓储接口。
 type PlazaAccountRepository interface {
 	ListByGroup(ctx context.Context, groupID int64) ([]Account, error)
 }
 
+// ModelPlazaService 聚合模型广场数据。
 type ModelPlazaService struct {
 	channelRepo    ChannelRepository
 	groupRepo      GroupRepository
@@ -110,8 +104,7 @@ func NewModelPlazaService(
 
 // ListGroups 返回模型广场数据：每个活跃分组附带其可用模型与定价。
 //
-// 模型枚举口径与 ListAvailable 一致（Active 渠道、SupportedModels ∪ 全局定价回落、
-// 平台隔离），仅把顶层从渠道换成分组：
+// 活跃渠道的模型列表由分组价卡和账号模型补齐：
 //   - 渠道按 lower(name) 排序后遍历，保证同名模型去重结果确定；
 //   - 同分组同名模型「先见者胜」，仅当已存条目无定价而新条目有定价时升级替换；
 //   - token 模型的单价与阶梯按实收口径合成（见 ResolveContextPricingSchedule），
@@ -190,14 +183,10 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			for j := range supported {
 				m := supported[j]
-				if pg.Platform == PlatformComposite {
-					if !isConcreteRequestPlatform(m.Platform) {
-						continue
-					}
-				} else if m.Platform != pg.Platform {
+				if !isPlatformPricingMatch(pg.Platform, m.Platform) || !groupEnt[gid].ModelAllowlist.Allows(m.Name) {
 					continue
 				}
-				key := modelKey{platform: m.Platform, name: m.Name}
+				key := modelKey{platform: m.Platform, name: strings.ToLower(m.Name)}
 				if at, seen := idx[key]; seen {
 					// 先见者胜；仅当已存条目无定价而新条目有定价时升级。
 					if pg.Models[at].Pricing == nil && m.Pricing != nil {
@@ -215,61 +204,60 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
-	// 分组内账号声明的模型（credentials.model_mapping 的请求名）也要进入广场：
-	// 无渠道配置（或渠道未覆盖某个模型）时，靠账号模型 + 官方价 × 分组倍率展示价格。
-	if s.accountRepo != nil {
-		for _, gid := range order {
-			pg := byGroup[gid]
-			if pg == nil {
-				continue
-			}
-			accounts, err := s.accountRepo.ListByGroup(ctx, gid)
-			if err != nil {
-				return nil, fmt.Errorf("list group accounts: %w", err)
-			}
-			idx := modelIdx[gid]
-			if idx == nil {
-				idx = make(map[modelKey]int)
-				modelIdx[gid] = idx
-			}
-			for ai := range accounts {
-				acct := &accounts[ai]
-				mapping := acct.GetModelMapping()
-				if len(mapping) == 0 {
-					continue
-				}
-				names := make([]string, 0, len(mapping))
-				for name := range mapping {
-					// 通配符不是可直接展示/计价的模型名。
-					if name == "" || strings.ContainsAny(name, "*?") {
-						continue
-					}
-					names = append(names, name)
-				}
-				sort.Strings(names)
-				platform := pg.Platform
-				if pg.Platform == PlatformComposite {
-					platform = acct.Platform
-					if !isConcreteRequestPlatform(platform) {
-						platform = pg.Platform
-					}
-				}
-				for _, name := range names {
-					key := modelKey{platform: platform, name: name}
-					if _, seen := idx[key]; seen {
-						continue
-					}
-					idx[key] = len(pg.Models)
-					pg.Models = append(pg.Models, PlazaModel{Name: name, Platform: platform, fromAccountModel: true})
-				}
-			}
-		}
-	}
-
 	officialMemo := make(map[string]*PlazaOfficialPricing)
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
+		g := groupEnt[gid]
+		idx := modelIdx[gid]
+		if idx == nil {
+			idx = make(map[modelKey]int)
+		}
+		addModel := func(platform, name string, account *Account) {
+			name = strings.TrimSpace(name)
+			if name == "" || strings.ContainsAny(name, "*?") || !isPlatformPricingMatch(g.Platform, platform) {
+				return
+			}
+			key := modelKey{platform: platform, name: strings.ToLower(name)}
+			if _, seen := idx[key]; seen || !g.ModelAllowlist.Allows(name) {
+				return
+			}
+			if account != nil && account.IsOpenAI() && !account.IsModelSupported(name) {
+				return
+			}
+			m := PlazaModel{Name: name, Platform: platform, fromAccountModel: account != nil}
+			if s.resolver != nil && s.resolver.channelService != nil {
+				modelCtx := WithResolvedTargetPlatform(ctx, platform)
+				if s.resolver.channelService.IsModelRestricted(modelCtx, gid, name) {
+					return
+				}
+				// 渠道通配价可命中账号补充的具体模型，优先于目录价。
+				m.Pricing = s.resolver.lookupChannelPricingNormalized(modelCtx, gid, name)
+			}
+			idx[key] = len(pg.Models)
+			pg.Models = append(pg.Models, m)
+		}
+		for _, card := range g.ModelPricing {
+			platform := card.Platform
+			if platform == "" {
+				platform = g.Platform
+			}
+			for _, name := range card.Models {
+				addModel(platform, name, nil)
+			}
+		}
+		if s.accountRepo != nil {
+			accounts, err := s.accountRepo.ListByGroup(ctx, gid)
+			if err != nil {
+				return nil, fmt.Errorf("list group accounts: %w", err)
+			}
+			for i := range accounts {
+				acct := &accounts[i]
+				for _, name := range plazaAccountModelNames(g, acct) {
+					addModel(acct.Platform, name, acct)
+				}
+			}
+		}
 		if len(pg.Models) == 0 {
 			continue
 		}
@@ -279,15 +267,17 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			return pg.Models[i].Platform < pg.Models[j].Platform
 		})
-		g := groupEnt[gid]
 		for j := range pg.Models {
 			m := &pg.Models[j]
 			m.OfficialPricing = s.lookupOfficialPricing(ctx, m.Name, officialMemo)
 			// 账号声明但渠道/分组没有配置卖价的模型：实付基准取官方原价，
 			// 前端再乘分组倍率得到实际售价。分组价卡是管理员的显式定价，仍然优先。
-			if m.fromAccountModel && matchGroupModelPricing(g, m.Name) == nil {
+			useOfficial := m.fromAccountModel && m.Pricing == nil && matchGroupModelPricing(g, m.Name) == nil
+			if useOfficial {
 				m.Pricing = plazaPricingFromOfficial(m.OfficialPricing)
-			} else {
+			}
+			// OpenAI 默认目录也按分组长上下文开关计算实付阶梯。
+			if !useOfficial || m.Platform == PlatformOpenAI {
 				s.fillDisplayPricing(ctx, m, g)
 			}
 			m.Vendor = plazaModelVendor(m.Name)
@@ -303,7 +293,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 				rate := s.cnyRate()
 				// 只有目录价（账号模型无渠道/分组价卡）才折算人民币；
 				// 运营者显式价卡按录入币种展示，官方参考价始终按人民币披露。
-				if m.fromAccountModel && matchGroupModelPricing(g, m.Name) == nil {
+				if useOfficial {
 					m.Pricing = scaleChannelPricingForPlaza(m.Pricing, rate)
 				}
 				m.OfficialPricing = scaleOfficialPricingForPlaza(m.OfficialPricing, rate)
@@ -319,6 +309,38 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		return out[i].Name < out[j].Name
 	})
 	return out, nil
+}
+
+// plazaAccountModelNames 收集账号的候选请求名。OpenAI 空映射、无限制透传和通配映射
+// 从网关默认目录补充具体模型，合并时再检查账号是否能服务该请求名。
+func plazaAccountModelNames(g *Group, account *Account) []string {
+	mapping := account.GetModelMapping()
+	if account.IsOpenAIPassthroughEnabled() && !account.IsOpenAIPassthroughModelFilterEnabled() {
+		mapping = nil
+	}
+	names := make([]string, 0, len(mapping))
+	useDefaults := len(mapping) == 0
+	for name := range mapping {
+		if strings.ContainsAny(name, "*?") {
+			useDefaults = true
+			continue
+		}
+		names = append(names, name)
+	}
+	if account.IsOpenAI() && useDefaults {
+		candidates := defaultModelsListCandidateIDs(PlatformOpenAI)
+		if g.ModelAllowlistEnabled() {
+			candidates = append(candidates, g.ModelAllowlist.Models...)
+		}
+		for _, name := range candidates {
+			if !g.AllowImageGeneration && IsGPTImageGenerationModel(name) {
+				continue
+			}
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // fillDisplayPricing 把模型的展示定价换成实收口径：

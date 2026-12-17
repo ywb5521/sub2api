@@ -276,14 +276,77 @@ type plazaVaryChannelRepo struct{ service.ChannelRepository }
 
 func (plazaVaryChannelRepo) ListAll(context.Context) ([]service.Channel, error) { return nil, nil }
 
-type plazaVaryGroupRepo struct{ service.GroupRepository }
+type plazaGroupRepo struct {
+	service.GroupRepository
+	groups []service.Group
+}
 
-func (plazaVaryGroupRepo) ListActive(context.Context) ([]service.Group, error) { return nil, nil }
+func (r plazaGroupRepo) ListActive(context.Context) ([]service.Group, error) { return r.groups, nil }
+
+type plazaSubRepo struct {
+	service.UserSubscriptionRepository
+}
+
+func (plazaSubRepo) ListActiveByUserID(context.Context, int64) ([]service.UserSubscription, error) {
+	return nil, nil
+}
+
+func TestModelPlazaHandler_ExclusiveGPTPricing(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	groupRepo := plazaGroupRepo{groups: []service.Group{{
+		ID: 42, Platform: service.PlatformOpenAI, IsExclusive: true, RateMultiplier: 0.5,
+		ModelPricing: []service.ChannelModelPricing{{
+			Models: []string{"gpt-5.4"}, BillingMode: service.BillingModeToken, InputPrice: testPtr(1e-6),
+		}},
+	}}}
+	for _, tc := range []struct {
+		name    string
+		role    string
+		allowed []int64
+		visible bool
+	}{
+		{name: "anonymous"},
+		{name: "unassigned", role: service.RoleUser},
+		{name: "assigned", role: service.RoleUser, allowed: []int64{42}, visible: true},
+		{name: "admin preview", role: service.RoleAdmin, visible: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			user := &service.User{ID: 7, Role: tc.role, AllowedGroups: tc.allowed}
+			h := NewModelPlazaHandler(
+				service.NewModelPlazaService(plazaVaryChannelRepo{}, groupRepo, nil, nil, nil, nil),
+				service.NewAPIKeyService(nil, &userHandlerRepoStub{user: user}, nil, plazaSubRepo{}, nil, nil, &config.Config{}),
+				service.NewSettingService(plazaVarySettingRepo{}, &config.Config{}),
+			)
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/model-plaza", nil)
+			if tc.role != "" {
+				c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: user.ID})
+				c.Set(string(middleware.ContextKeyUserRole), tc.role)
+			}
+			h.Get(c)
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			var response struct{ Data modelPlazaResponse }
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+			if !tc.visible {
+				require.Empty(t, response.Data.Groups)
+				return
+			}
+			require.Len(t, response.Data.Groups, 1)
+			group := response.Data.Groups[0]
+			require.True(t, group.IsExclusive)
+			require.Equal(t, 0.5, group.RateMultiplier)
+			require.Len(t, group.Models, 1)
+			require.Equal(t, "gpt-5.4", group.Models[0].Name)
+			require.Equal(t, testPtr(1e-6), group.Models[0].Pricing.InputPrice)
+		})
+	}
+}
 
 func TestModelPlazaHandler_VaryKeepsCORSOrigin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := NewModelPlazaHandler(
-		service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaVaryGroupRepo{}, nil, nil, nil, nil),
+		service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaGroupRepo{}, nil, nil, nil, nil),
 		nil,
 		service.NewSettingService(plazaVarySettingRepo{}, &config.Config{}),
 	)

@@ -595,6 +595,86 @@ func (s *stubPlazaAccountRepo) ListByGroup(ctx context.Context, groupID int64) (
 	return s.byGroup[groupID], nil
 }
 
+func TestListPlazaGroups_ExclusiveOpenAIDefaultPricing(t *testing.T) {
+	groups := []Group{{
+		ID: 10, Platform: PlatformOpenAI, IsExclusive: true, RateMultiplier: 0.5,
+		ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5.4", "gpt-5.5"}},
+	}}
+	svc := newPlazaServiceWithBilling(nil, groups, nil, newStubPricingServiceFromJSON(t, openAILadderCatalogJSON))
+	svc.accountRepo = &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{Platform: PlatformOpenAI, Type: AccountTypeOAuth}},
+	}}
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.True(t, out[0].IsExclusive)
+	require.Equal(t, 0.5, out[0].RateMultiplier)
+	require.Equal(t, []string{"gpt-5.4"}, plazaModelNames(out[0].Models), "OAuth 账号应排除已下线的 GPT-5.5")
+	m := out[0].Models[0]
+	require.Equal(t, "OpenAI", m.Vendor)
+	require.Equal(t, CurrencyUSD, m.Currency)
+	require.NotNil(t, m.Pricing)
+	require.InDelta(t, 2.5e-6, *m.Pricing.InputPrice, 1e-15)
+	require.InDelta(t, 15e-6, *m.Pricing.OutputPrice, 1e-15)
+	require.Empty(t, m.Pricing.Intervals)
+	require.NotNil(t, m.OfficialPricing)
+	require.Len(t, m.OfficialPricing.Intervals, 2)
+}
+
+func TestListPlazaGroups_OpenAIAccountMappingAndChannelPricing(t *testing.T) {
+	ch := plazaPricedChannel(1, "GPT", []int64{10}, PlatformOpenAI, "gpt-5.4", "gpt-5.4-mini*")
+	groups := []Group{{ID: 10, Platform: PlatformOpenAI}}
+	svc := newPlazaServiceWithBilling([]Channel{ch}, groups, map[int64]string{10: PlatformOpenAI}, nil)
+	svc.accountRepo = &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Credentials: map[string]any{
+			"model_mapping": map[string]any{"gpt-5.4*": "gpt-5.4*"},
+		}}},
+	}}
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, []string{"gpt-5.4", "gpt-5.4-mini"}, plazaModelNames(out[0].Models))
+	for _, m := range out[0].Models {
+		require.InDelta(t, 3e-6, *m.Pricing.InputPrice, 1e-15)
+	}
+}
+
+func TestListPlazaGroups_OpenAIPassthroughRespectsChannelRestrictions(t *testing.T) {
+	ch := plazaPricedChannel(1, "GPT", []int64{10}, PlatformOpenAI, "gpt-5.4*", "old-alias*")
+	ch.RestrictModels = true
+	groups := []Group{{ID: 10, Platform: PlatformOpenAI}}
+	svc := newPlazaServiceWithBilling([]Channel{ch}, groups, map[int64]string{10: PlatformOpenAI}, nil)
+	svc.accountRepo = &stubPlazaAccountRepo{byGroup: map[int64][]Account{
+		10: {{
+			Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+			Credentials: map[string]any{"model_mapping": map[string]any{"old-alias": "gpt-5.4"}},
+			Extra:       map[string]any{"openai_passthrough": true},
+		}},
+	}}
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, []string{"gpt-5.4", "gpt-5.4-mini"}, plazaModelNames(out[0].Models))
+}
+
+func TestListPlazaGroups_StandaloneGroupPriceCard(t *testing.T) {
+	groups := []Group{{
+		ID: 10, Platform: PlatformOpenAI, IsExclusive: true,
+		ModelPricing: []ChannelModelPricing{{
+			Models: []string{"gpt-5.4", "gpt-custom-*"}, BillingMode: BillingModeToken, InputPrice: testPtrFloat64(1e-6),
+		}},
+	}}
+	svc := newPlazaServiceWithBilling(nil, groups, nil, nil)
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, []string{"gpt-5.4"}, plazaModelNames(out[0].Models))
+	require.InDelta(t, 1e-6, *out[0].Models[0].Pricing.InputPrice, 1e-15)
+}
+
 func TestListPlazaGroups_AccountModelsAndVendors(t *testing.T) {
 	groups := []Group{{ID: 10, Name: "国模-官key", Platform: PlatformDomestic, RateMultiplier: 0.45}}
 	accounts := &stubPlazaAccountRepo{byGroup: map[int64][]Account{
