@@ -1284,51 +1284,53 @@ index 1083571..4d999a9 100644
 -							goto(`/workspace/models/edit?id=${encodeURIComponent(model?.id ?? '')}`);
 +							goto(`/chat/workspace/models/edit?id=${encodeURIComponent(model?.id ?? '')}`);
 diff --git a/src/lib/components/chat/ModelSelector/Selector.svelte b/src/lib/components/chat/ModelSelector/Selector.svelte
-index b16e982..c9a97a7 100644
+index b16e982..cbd287b 100644
 --- a/src/lib/components/chat/ModelSelector/Selector.svelte
 +++ b/src/lib/components/chat/ModelSelector/Selector.svelte
 @@ -84 +84 @@
 -	export let className = 'w-[20rem]';
 +	export let className = 'w-[22rem]';
-@@ -218,0 +219,4 @@
+@@ -158,0 +159 @@
++			activeGroupId = null;
+@@ -218,0 +220,4 @@
 +	$: availableItems = route && !modelGroupsLoaded ? [] : modelGroupsLoaded
 +		? items.filter((item) => (modelGroupsMap[item.value]?.length ?? 0) > 0)
 +		: items;
 +
-@@ -221 +225 @@
+@@ -221 +226 @@
 -	$: selectedModel = items.find((item) => item.value === primaryValue) ?? '';
 +	$: selectedModel = availableItems.find((item) => item.value === primaryValue) ?? items.find((item) => item.value === primaryValue) ?? '';
-@@ -223 +227,2 @@
+@@ -223 +228,2 @@
 -	$: triggerLabel = selectedModel
 +	$: activeChosenGroup = route?.selected?.model === primaryValue ? modelGroupsMap[primaryValue]?.find(g => g.id === selectedModelGroups[primaryValue]) : undefined;
-+	$: triggerLabel = route && !activeChosenGroup ? ($i18n.language.startsWith('zh') ? '选择模型和分组' : 'Choose model and group') : selectedModel
-@@ -226 +231,3 @@
++	$: triggerLabel = route && !activeChosenGroup ? ($i18n.language.startsWith('zh') ? '选择分组和模型' : 'Choose a group and model') : selectedModel
+@@ -226 +232,3 @@
 -			: selectedModel.label
 +			: activeChosenGroup
-+				? `${selectedModel.label} · ${formatRate(activeChosenGroup.rate_multiplier)}`
++				? `${activeChosenGroup.name} · ${selectedModel.label}`
 +				: selectedModel.label
-@@ -249,3 +256,3 @@
+@@ -249,3 +257,3 @@
 -		const normalizedProvider = normalizeProvider(provider);
 -		if (normalizedProvider === 'lmstudio') return $i18n.t('LM Studio');
 -		if (normalizedProvider === 'llama.cpp') return $i18n.t('llama.cpp');
 +		const normalized = normalizeProvider(provider);
 +		if (normalized === 'lmstudio') return 'LM Studio';
 +		if (normalized === 'llama.cpp') return 'llama.cpp';
-@@ -259 +266 @@
+@@ -259 +267 @@
 -		items.map((item) => {
 +		availableItems.map((item) => {
-@@ -278,3 +285 @@
+@@ -278,3 +286 @@
 -					.map((e) => {
 -						return e.item;
 -					})
 +					.map((e) => e.item)
-@@ -282,4 +287 @@
+@@ -282,4 +288 @@
 -						if (selectedTag === '') {
 -							return true;
 -						}
 -
 +						if (selectedTag === '') return true;
-@@ -291,7 +293,3 @@
+@@ -291,7 +294,3 @@
 -						if (selectedConnectionType === '') {
 -							return true;
 -						} else if (selectedConnectionType === 'local') {
@@ -1339,15 +1341,15 @@ index b16e982..c9a97a7 100644
 +						if (selectedConnectionType === '') return true;
 +						if (selectedConnectionType === 'local') return item.model?.connection_type === 'local';
 +						if (selectedConnectionType === 'external') return item.model?.connection_type === 'external';
-@@ -299 +297 @@
+@@ -299 +298 @@
 -			: items
 +			: availableItems
-@@ -301,3 +299 @@
+@@ -301,3 +300 @@
 -						if (selectedTag === '') {
 -							return true;
 -						}
 +						if (selectedTag === '') return true;
-@@ -309,7 +305,3 @@
+@@ -309,7 +306,3 @@
 -						if (selectedConnectionType === '') {
 -							return true;
 -						} else if (selectedConnectionType === 'local') {
@@ -1358,20 +1360,25 @@ index b16e982..c9a97a7 100644
 +						if (selectedConnectionType === '') return true;
 +						if (selectedConnectionType === 'local') return item.model?.connection_type === 'local';
 +						if (selectedConnectionType === 'external') return item.model?.connection_type === 'external';
-@@ -317 +309,5 @@
+@@ -317 +310,5 @@
 -	).filter((item) => includeHidden || !(item.model?.info?.meta?.hidden ?? false));
 +	)
 +		.filter((item) => includeHidden || !(item.model?.info?.meta?.hidden ?? false))
 +		.sort((left, right) =>
 +			compareModelRates(left.value, right.value, modelGroupsMap, selectedModelGroups)
 +		);
-@@ -406,0 +403 @@
+@@ -406,0 +404 @@
 +		pendingModelForGroup = null;
-@@ -443,0 +441,177 @@
+@@ -443,0 +442,224 @@
 +	type Sub2GroupOpt = { key_id: number; group_id: number; id: string; name: string; rate_multiplier: number };
++	type Sub2GroupEntry = Sub2GroupOpt & { models: string[] };
 +	let modelGroupsMap: Record<string, Sub2GroupOpt[]> = {};
++	let groupOptions: Sub2GroupEntry[] = [];
 +	let selectedModelGroups: Record<string, string> = {};
 +	let modelGroupsLoaded = false;
++	let activeGroupId: string | null = null;
++	let activeGroup: Sub2GroupEntry | null = null;
++	let activeGroupModels: any[] = [];
 +	let pendingModelForGroup: { item: any; index: number; groups: Sub2GroupOpt[] } | null = null;
 +	let selectingGroup = false;
 +	let panelElement: HTMLElement | null = null;
@@ -1437,10 +1444,33 @@ index b16e982..c9a97a7 100644
 +			if (id !== requestId) return;
 +			const map: Record<string,Sub2GroupOpt[]> = Object.create(null);
 +			const chosen: Record<string,string> = Object.create(null);
++			const groups: Sub2GroupEntry[] = [];
++			const groupsById: Record<string, Sub2GroupEntry> = Object.create(null);
 +			if (revision !== data.revision) remembered.clear();
 +			for (const option of data.choices) {
-+				for (const model of option.models) {
-+					const group = {...option, id:String(option.key_id)+"/"+option.group_id, name:option.group_name+' · '+option.rate_multiplier+'x'};
++				const groupId = String(option.key_id) + '/' + option.group_id;
++				let entry = groupsById[groupId];
++				if (!entry) {
++					entry = {
++						key_id: option.key_id,
++						group_id: option.group_id,
++						id: groupId,
++						name: option.group_name || '#' + option.group_id,
++						rate_multiplier: Number(option.rate_multiplier ?? 1),
++						models: []
++					};
++					groupsById[groupId] = entry;
++					groups.push(entry);
++				}
++				for (const model of option.models ?? []) {
++					if (!entry.models.includes(model)) entry.models.push(model);
++					const group: Sub2GroupOpt = {
++						key_id: entry.key_id,
++						group_id: entry.group_id,
++						id: entry.id,
++						name: entry.name,
++						rate_multiplier: entry.rate_multiplier
++					};
 +					(map[model] ??= []).push(group);
 +					if (remembered.get(model) === group.id) chosen[model] = group.id;
 +					const current = route.selected;
@@ -1453,12 +1483,16 @@ index b16e982..c9a97a7 100644
 +			remembered = new Map(Object.entries(chosen));
 +			revision = data.revision;
 +			modelGroupsMap = map;
++			groupOptions = groups;
 +			selectedModelGroups = chosen;
++			if (activeGroupId && !groups.some((group) => group.id === activeGroupId)) activeGroupId = null;
 +		} catch {
 +			if (id !== requestId) return;
 +			route.selected = null;
 +			modelGroupsMap = {};
++			groupOptions = [];
 +			selectedModelGroups = {};
++			activeGroupId = null;
 +			revision = '';
 +		} finally {
 +			if (id === requestId) modelGroupsLoaded = true;
@@ -1535,6 +1569,21 @@ index b16e982..c9a97a7 100644
 +		}
 +	};
 +
++	$: activeGroup = activeGroupId ? groupOptions.find((group) => group.id === activeGroupId) ?? null : null;
++	$: activeGroupModels = activeGroup
++		? availableItems.filter((item) => (modelGroupsMap[item.value] ?? []).some((group) => group.id === activeGroup.id))
++		: [];
++
++	const commitGroupModel = (group: Sub2GroupEntry, item: any) => {
++		if (!route || !revision) return;
++		route.selected = { model: item.value, key_id: group.key_id, group_id: group.group_id, revision };
++		remembered.set(item.value, group.id);
++		selectedModelGroups = { ...selectedModelGroups, [item.value]: group.id };
++		activeGroupId = null;
++		const index = filteredItems.findIndex((it) => it.value === item.value);
++		applySelectItem(item, index >= 0 ? index : 0);
++	};
++
 +	const commitGroupAndSelect = (item: any, index: number, groupId: string) => {
 +		const group = modelGroupsMap[item.value]?.find(g => g.id === groupId);
 +		if (!group || !route || !revision) return;
@@ -1545,7 +1594,7 @@ index b16e982..c9a97a7 100644
 +		applySelectItem(item, index);
 +	};
 +
-@@ -444,0 +619,14 @@
+@@ -444,0 +667,14 @@
 +		const groups = modelGroupsMap[item.value] ?? [];
 +		if (!compareEnabled && groups.length > 0) {
 +			if (pendingModelForGroup?.item.value === item.value && isDesktopSubmenu) {
@@ -1560,16 +1609,96 @@ index b16e982..c9a97a7 100644
 +	};
 +
 +	const applySelectItem = (item, index: number) => {
-@@ -904,0 +1093 @@
-+		title={activeChosenGroup?.name}
-@@ -929,0 +1119 @@
+@@ -904,0 +1141 @@
++		title={activeChosenGroup ? `${activeChosenGroup.name} · ${selectedModel?.label ?? ''} · ${formatRate(activeChosenGroup.rate_multiplier)}` : undefined}
+@@ -929,0 +1167 @@
 +				bind:this={panelElement}
-@@ -931 +1121 @@
+@@ -931 +1169 @@
 -					'w-[20rem]'} max-w-[calc(100vw-1rem)] justify-start rounded-xl border border-base-100 bg-base-0 p-0.5 shadow-lg outline-hidden dark:border-base-800 dark:bg-base-850 dark:text-base-0 flex flex-col overflow-hidden"
 +					'w-[22rem]'} max-w-[calc(100vw-1rem)] justify-start rounded-2xl border border-base-100 bg-base-0 p-1 shadow-xl outline-hidden dark:border-base-800 dark:bg-base-850 dark:text-base-0 flex flex-col overflow-hidden"
-@@ -934,0 +1125,37 @@
-+					{#if pendingModelForGroup && !isDesktopSubmenu}
-+						{@const activeGroupId = selectedModelGroups[pendingModelForGroup.item.value] }
+@@ -934,0 +1173,117 @@
++					{#if route}
++						{#if !modelGroupsLoaded}
++							<div class="flex items-center justify-center gap-2 p-4 text-[0.8125rem] text-base-500 dark:text-base-400">
++								<Spinner className="size-4" />
++								<span>{$i18n.language.startsWith('zh') ? '加载分组中…' : 'Loading groups…'}</span>
++							</div>
++						{:else if groupOptions.length === 0}
++							<div class="p-4 text-[0.8125rem] leading-relaxed text-base-600 dark:text-base-300">
++								{$i18n.language.startsWith('zh')
++									? '暂无可用分组或模型，请联系管理员检查分组权限与额度。'
++									: 'No groups or models available. Contact an administrator to check group permissions and quota.'}
++							</div>
++						{:else if activeGroupId && activeGroup}
++							<div class="flex w-full box-border flex-col p-1.5">
++								<div class="mb-1.5 flex items-center gap-2 border-b border-base-100 pb-2 dark:border-base-800">
++									<button
++										type="button"
++										class="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[0.8125rem] text-base-600 transition hover:bg-base-100 dark:text-base-300 dark:hover:bg-base-800"
++										on:click={() => { activeGroupId = null; }}
++									>← {$i18n.language.startsWith('zh') ? '分组列表' : 'Groups'}</button>
++									<div class="min-w-0 flex-1">
++										<div class="truncate text-[0.875rem] font-semibold text-base-900 dark:text-base-100">{activeGroup.name}</div>
++										<div class="text-[0.75rem] text-base-500 dark:text-base-400">{formatRate(activeGroup.rate_multiplier)} · {activeGroupModels.length} {$i18n.language.startsWith('zh') ? '个模型' : 'models'}</div>
++									</div>
++								</div>
++								<div class="max-h-80 space-y-1 overflow-y-auto pr-0.5">
++									{#each activeGroupModels as item (item.value)}
++										{@const isSelected = route.selected?.model === item.value && selectedModelGroups[item.value] === activeGroup.id}
++										<button
++											type="button"
++											class="flex w-full box-border items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition {isSelected ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30 dark:bg-emerald-400/10 dark:ring-emerald-400/25' : 'hover:bg-base-100 dark:hover:bg-base-800'}"
++											on:click={() => activeGroup && commitGroupModel(activeGroup, item)}
++										>
++											<div class="min-w-0 flex-1">
++												<div class="line-clamp-2 break-words text-[0.84rem] font-medium leading-snug text-base-900 dark:text-base-100">{item.label || item.value}</div>
++												{#if item.label && item.label !== item.value}
++													<div class="mt-0.5 truncate text-[0.72rem] text-base-500 dark:text-base-400">{item.value}</div>
++												{/if}
++											</div>
++											<span class="flex size-4 shrink-0 items-center justify-center text-emerald-600 dark:text-emerald-400">
++												{#if isSelected}
++													<Check className="size-3.5" />
++												{/if}
++											</span>
++										</button>
++									{/each}
++									{#if activeGroupModels.length === 0}
++										<div class="px-3 py-4 text-[0.8125rem] text-base-500 dark:text-base-400">{$i18n.language.startsWith('zh') ? '该分组暂无可用模型' : 'No models available in this group'}</div>
++									{/if}
++								</div>
++							</div>
++						{:else}
++							<div class="flex w-full box-border flex-col p-1.5">
++								<div class="mb-1.5 flex items-center justify-between gap-2 border-b border-base-100 px-1.5 pb-2 dark:border-base-800">
++									<div class="min-w-0 flex-1">
++										<div class="text-[0.875rem] font-semibold text-base-900 dark:text-base-100">{$i18n.language.startsWith('zh') ? '选择分组' : 'Choose a group'}</div>
++										<div class="text-[0.75rem] text-base-500 dark:text-base-400">{$i18n.language.startsWith('zh') ? `共 ${groupOptions.length} 个分组，选择后查看模型` : `${groupOptions.length} groups available`}</div>
++									</div>
++								</div>
++								<div class="max-h-80 space-y-1 overflow-y-auto pr-0.5">
++									{#each groupOptions as group (group.id)}
++										{@const isActive = activeChosenGroup?.id === group.id}
++										<button
++											type="button"
++											class="flex w-full box-border items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition {isActive ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30 dark:bg-emerald-400/10 dark:ring-emerald-400/25' : 'hover:bg-base-100 dark:hover:bg-base-800'}"
++											on:click={() => { activeGroupId = group.id; }}
++										>
++											<div class="min-w-0 flex-1">
++												<div class="line-clamp-2 break-words text-[0.84rem] font-medium leading-snug text-base-900 dark:text-base-100">{group.name}</div>
++												<div class="mt-0.5 text-[0.72rem] text-base-500 dark:text-base-400">{group.models.length} {$i18n.language.startsWith('zh') ? '个模型' : 'models'}</div>
++											</div>
++											<div class="flex shrink-0 items-center gap-1.5">
++												<span class="whitespace-nowrap rounded-md bg-emerald-500/12 px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">{formatRate(group.rate_multiplier)}</span>
++												<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-3.5 shrink-0 text-base-400 dark:text-base-500"><path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
++											</div>
++										</button>
++									{/each}
++								</div>
++							</div>
++						{/if}
++					{:else if pendingModelForGroup && !isDesktopSubmenu}
++						{@const selectedGroupId = selectedModelGroups[pendingModelForGroup.item.value] }
 +						<div class="flex w-full box-border flex-col p-1.5">
 +							<div class="mb-1.5 flex items-center gap-2 border-b border-base-100 pb-2 dark:border-base-800">
 +								<button
@@ -1584,7 +1713,7 @@ index b16e982..c9a97a7 100644
 +							</div>
 +							<div class="max-h-72 space-y-1 overflow-y-auto pr-0.5">
 +								{#each pendingModelForGroup.groups as grp (grp.id)}
-+									{@const isSelected = activeGroupId === grp.id}
++									{@const isSelected = selectedGroupId === grp.id}
 +									<button
 +										type="button"
 +										disabled={selectingGroup}
@@ -1605,23 +1734,23 @@ index b16e982..c9a97a7 100644
 +							</div>
 +						</div>
 +					{:else}
-@@ -1060 +1287,3 @@
+@@ -1060 +1415,3 @@
 -							{#if items.length === 0 && $user?.role === 'admin'}
 +							{#if route && modelGroupsLoaded && availableItems.length === 0}
 +								<a href="/keys" class="block p-4 text-sm underline">{$i18n.language.startsWith('zh') ? '暂无可用分组或模型，前往密钥页检查权限与额度 →' : 'No available groups or models. Check your API keys →'}</a>
 +							{:else if items.length === 0 && $user?.role === 'admin'}
-@@ -1103,0 +1333 @@
+@@ -1103,0 +1461 @@
 +									if (pendingModelForGroup && isDesktopSubmenu) syncGroupSubmenuPosition(true);
-@@ -1113,0 +1344,3 @@
+@@ -1113,0 +1472,3 @@
 +										groupBadge={getModelBadge(item.value, modelGroupsMap, selectedModelGroups)}
 +										hasSubmenu={!compareEnabled && (modelGroupsMap[item.value]?.length ?? 0) > 0}
 +										submenuOpen={pendingModelForGroup?.item.value === item.value}
-@@ -1308,0 +1542 @@
+@@ -1308,0 +1670 @@
 +					{/if}
-@@ -1310,0 +1545,40 @@
+@@ -1310,0 +1673,40 @@
 +
 +			{#if pendingModelForGroup && isDesktopSubmenu}
-+				{@const activeGroupId = selectedModelGroups[pendingModelForGroup.item.value] }
++				{@const selectedGroupId = selectedModelGroups[pendingModelForGroup.item.value] }
 +				<div
 +					bind:this={submenuElement}
 +					style={submenuStyle}
@@ -1636,7 +1765,7 @@ index b16e982..c9a97a7 100644
 +					</div>
 +					<div class="max-h-80 space-y-1 overflow-y-auto pr-0.5">
 +						{#each pendingModelForGroup.groups as grp (grp.id)}
-+							{@const isSelected = activeGroupId === grp.id}
++							{@const isSelected = selectedGroupId === grp.id}
 +							<button
 +								type="button"
 +								disabled={selectingGroup}
