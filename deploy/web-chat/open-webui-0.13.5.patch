@@ -348,6 +348,34 @@ index 6c7f4ca..3a009a7 100644
 +										bind:mediaOptions
 @@ -6834,0 +6851 @@
 +									bind:mediaOptions
+diff --git a/src/lib/components/chat/ChatPlaceholder.svelte b/src/lib/components/chat/ChatPlaceholder.svelte
+index f880338..2134098 100644
+--- a/src/lib/components/chat/ChatPlaceholder.svelte
++++ b/src/lib/components/chat/ChatPlaceholder.svelte
+@@ -23 +22,0 @@
+-	import { firstNameOf, getGreeting } from '$lib/utils/greeting';
+@@ -52,4 +50,0 @@
+-	// Time-of-day greeting, unless the model (or license) gives the placeholder a description.
+-	$: firstName = firstNameOf($user?.name);
+-	$: showGreeting = !!firstName && !selectedModelDescription;
+-	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
+@@ -80 +75 @@
+-		<div class="flex justify-start" class:hidden={showGreeting}>
++		<div class="flex justify-start" class:hidden={!selectedModelName}>
+@@ -136,4 +131,2 @@
+-				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>
+-					{#if showGreeting}
+-						{greeting}
+-					{:else if selectedModelName}
++				{#if selectedModelName}
++					<h2 class="line-clamp-1" in:fade={{ duration: 200 }}>
+@@ -141,4 +134,2 @@
+-					{:else}
+-						{$i18n.t('Hello, {{name}}', { name: $user?.name })}
+-					{/if}
+-				</h2>
++					</h2>
++				{/if}
 diff --git a/src/lib/components/chat/ContinueFolders.svelte b/src/lib/components/chat/ContinueFolders.svelte
 index f848c88..ee72d3f 100644
 --- a/src/lib/components/chat/ContinueFolders.svelte
@@ -1789,18 +1817,57 @@ index b16e982..cbd287b 100644
 +				</div>
 +			{/if}
 diff --git a/src/lib/components/chat/Placeholder.svelte b/src/lib/components/chat/Placeholder.svelte
-index 7be86e1..2014320 100644
+index 7be86e1..09c80f5 100644
 --- a/src/lib/components/chat/Placeholder.svelte
 +++ b/src/lib/components/chat/Placeholder.svelte
-@@ -76,0 +77 @@
+@@ -24 +23,0 @@
+-	import { firstNameOf, getGreeting } from '$lib/utils/greeting';
+@@ -76,0 +76 @@
 +	export let mediaOptions = { imageSize: 'auto', videoResolution: '480p', videoSeconds: 8 };
-@@ -182,0 +184,2 @@
+@@ -125,4 +124,0 @@
+-	// Time-of-day greeting, unless the model (or license) gives the placeholder a description.
+-	$: firstName = firstNameOf($user?.name);
+-	$: showGreeting = !!firstName && !selectedModelDescription;
+-	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
+@@ -182,0 +179,2 @@
 +		bind:mediaOptions
 +		mediaBarPlacement="below"
-@@ -378 +381 @@
+@@ -266,5 +264 @@
+-				{#if showGreeting}
+-					<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
+-						{greeting}
+-					</h2>
+-				{:else}
++				{#if selectedModelName}
+@@ -313,14 +307,10 @@
+-							{#if selectedModelName}
+-								<Tooltip
+-									as="span"
+-									content={selectedModelName}
+-									placement="top"
+-									className=" flex items-center "
+-								>
+-									<span class="line-clamp-1">
+-										{selectedModelName}
+-									</span>
+-								</Tooltip>
+-							{:else}
+-								{$i18n.t('Hello, {{name}}', { name: $user?.name })}
+-							{/if}
++							<Tooltip
++								as="span"
++								content={selectedModelName}
++								placement="top"
++								className=" flex items-center "
++							>
++								<span class="line-clamp-1">
++									{selectedModelName}
++								</span>
++							</Tooltip>
+@@ -378 +368 @@
 -			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
 +			class="relative z-20 text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
-@@ -392 +395,4 @@
+@@ -392 +382,4 @@
 -		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
 +		<div
 +			class="mx-auto max-w-2xl mt-3 transition-transform duration-200 ease-out {imageGenerationEnabled || videoGenerationEnabled ? 'translate-y-[3.75rem]' : ''}"
