@@ -265,7 +265,7 @@ index b809b3c..5ae36a4 100644
 -			goto('/');
 +			goto('/chat/');
 diff --git a/src/lib/components/chat/Chat.svelte b/src/lib/components/chat/Chat.svelte
-index 6c7f4ca..b63a8a7 100644
+index 6c7f4ca..3a009a7 100644
 --- a/src/lib/components/chat/Chat.svelte
 +++ b/src/lib/components/chat/Chat.svelte
 @@ -1,0 +2,2 @@
@@ -285,7 +285,7 @@ index 6c7f4ca..b63a8a7 100644
 @@ -695 +699,4 @@
 -		if (selectedModels.includes('')) throw new Error($i18n.t('Model not selected'));
 +		if (!sub2Route.selected || sub2Route.selected.model !== selectedModels[0]) {
-+			toast.error($i18n.language.startsWith('zh') ? '请点击模型，选择本次使用的分组。' : 'Choose a model and group first.');
++			toast.error($i18n.language.startsWith('zh') ? '请先选择分组和模型。' : 'Choose a group and model first.');
 +			return { status: 'rejected' as const };
 +		}
 @@ -1163 +1170 @@
@@ -309,7 +309,7 @@ index 6c7f4ca..b63a8a7 100644
 @@ -4332 +4339,4 @@
 -		if (selectedModels.includes('')) throw new Error($i18n.t('Model not selected'));
 +		if (!sub2Route.selected || sub2Route.selected.model !== selectedModels[0]) {
-+			toast.error($i18n.language.startsWith('zh') ? '请点击模型，选择本次使用的分组。' : 'Choose a model and group first.');
++			toast.error($i18n.language.startsWith('zh') ? '请先选择分组和模型。' : 'Choose a group and model first.');
 +			return { status: 'rejected' as const };
 +		}
 @@ -4551 +4561 @@
