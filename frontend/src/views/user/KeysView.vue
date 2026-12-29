@@ -411,18 +411,6 @@
                 <Icon name="terminal" size="sm" />
                 <span class="text-xs">{{ t('keys.useKey') }}</span>
               </button>
-              <!-- Web Chat Button -->
-              <button
-                v-if="webChatEnabled"
-                :disabled="!canChat(row)"
-                :data-testid="'webchat-try-button-' + row.id"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-teal-50 hover:text-teal-600 disabled:opacity-50 dark:hover:bg-teal-900/20 dark:hover:text-teal-400"
-                :title="t(canChat(row) ? 'webChat.billing' : 'webChat.unavailable')"
-                @click="openWebChat(row)"
-              >
-                <Icon name="chat" size="sm" />
-                <span class="text-xs">{{ t('webChat.row') }}</span>
-              </button>
               <!-- Import to CC Switch Button -->
               <button
                 v-if="!publicSettings?.hide_ccs_import_button"
@@ -1221,8 +1209,7 @@
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
 const { t } = useI18n()
-import { keysAPI, authAPI, usageAPI, userGroupsAPI, apiClient } from '@/api'
-import { openChat, canChat } from '@/api/webChat'
+import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1276,23 +1263,6 @@ interface GroupOption {
 const appStore = useAppStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
-const webChatEnabled = ref(false)
-
-onMounted(async () => {
-  try {
-    const res = await apiClient.get<{ enabled: boolean }>('/web-chat/status')
-    webChatEnabled.value = res.data?.enabled === true
-  } catch { /* Optional integration. */ }
-})
-
-const openWebChat = async (row: ApiKey) => {
-  if (!canChat(row)) return
-  try {
-    await openChat(row.id)
-  } catch {
-    appStore.showError(t('webChat.error'))
-  }
-}
 
 const allColumns = computed<Column[]>(() => [
   { key: 'name', label: t('common.name'), sortable: true },

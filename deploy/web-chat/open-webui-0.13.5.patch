@@ -1440,7 +1440,7 @@ index b16e982..c9a97a7 100644
 +			if (revision !== data.revision) remembered.clear();
 +			for (const option of data.choices) {
 +				for (const model of option.models) {
-+					const group = {...option, id:String(option.key_id)+"/"+option.group_id, name:option.group_name+' · '+option.key_name+' #'+option.key_id};
++					const group = {...option, id:String(option.key_id)+"/"+option.group_id, name:option.group_name+' · '+option.rate_multiplier+'x'};
 +					(map[model] ??= []).push(group);
 +					if (remembered.get(model) === group.id) chosen[model] = group.id;
 +					const current = route.selected;

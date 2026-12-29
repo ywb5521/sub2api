@@ -1,15 +1,16 @@
 export default {
   webChat: {
     title: 'Start a web chat',
-    hint: 'Choose a key, group, and model in the workspace. Usage is billed by the gateway.',
+    hint: 'Pick a group and model to start. Usage is billed directly to your account balance.',
     start: 'Start chat',
+    loading: 'Entering web chat…',
     try: 'Try in web chat',
     row: 'Web chat',
-    billing: 'Open with this key. Usage is billed by the selected group and model.',
-    select: 'Choose an API key.',
-    empty: 'No eligible keys. Manage keys',
-    error: 'Could not open chat. Check the key and service settings.',
-    unavailable: 'Use an active personal key with a group, remaining quota and no IP restrictions.',
+    billing: 'Billed by the selected group and model.',
+    select: 'Choose a group.',
+    empty: 'No groups available',
+    error: 'Could not open chat. Check the service settings or account status.',
+    unavailable: 'This account is not available right now.',
   },
   dashboard: {
     title: 'Dashboard',

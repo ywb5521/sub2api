@@ -19,7 +19,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -34,11 +33,11 @@ type chatCatalog interface {
 }
 
 type chatKeyReader interface {
-	GetByID(context.Context, int64) (*service.APIKey, error)
+	GetOrCreateWebChatKey(context.Context, int64, int64) (*service.APIKey, error)
 }
 
 type chatSession struct {
-	uid, key                     int64
+	uid                          int64
 	cookie, email, jwt, revision string
 	host                         string
 	token                        [32]byte
@@ -46,7 +45,7 @@ type chatSession struct {
 }
 
 // Single-process, short-lived grants. Only one workspace grant per user.
-// A stale tab must never silently charge the newly selected key.
+// A stale tab must never reuse permissions from a different workspace grant.
 type chatBridge struct {
 	mu         sync.Mutex
 	grants     map[string]chatSession
@@ -122,25 +121,8 @@ func RegisterWebChat(v1 *gin.RouterGroup, gateway *gin.Engine, keys *service.API
 			return nil, err
 		}
 		choices := []chatChoice{}
-		if session.key != 0 {
-			k, err := keys.GetByID(ctx, session.key)
-			if err == nil && k != nil && k.ID == session.key {
-				choices = append(choices, policy.options(k, session.uid, b.models)...)
-			}
-		} else {
-			for page := 1; ; page++ {
-				const size = 100
-				rows, result, err := keys.List(ctx, session.uid, pagination.PaginationParams{Page: page, PageSize: size, SortBy: "id", SortOrder: "asc"}, service.APIKeyListFilters{Status: service.StatusAPIKeyActive})
-				if err != nil {
-					return nil, err
-				}
-				for i := range rows {
-					choices = append(choices, policy.options(&rows[i], session.uid, b.models)...)
-				}
-				if len(rows) == 0 || int64(page*size) >= result.Total {
-					break
-				}
-			}
+		for i := range policy.groups {
+			choices = append(choices, policy.options(&policy.groups[i], b.models)...)
 		}
 		sortChatChoices(choices)
 		return choices, nil
@@ -188,34 +170,16 @@ func RegisterWebChat(v1 *gin.RouterGroup, gateway *gin.Engine, keys *service.API
 	chat.GET("/v1/models", b.provider, loadChoices)
 }
 
-func usableChatKey(k *service.APIKey, uid int64) bool {
-	return k != nil && k.UserID == uid && k.Key != "" &&
-		k.IsActive() && !k.IsExpired() && !k.IsQuotaExhausted() &&
-		k.GroupID != nil && len(k.IPWhitelist) == 0 && len(k.IPBlacklist) == 0
-}
-
 func (b *chatBridge) start(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	var req map[string]json.RawMessage
-	var keyID int64
-	if !ok || c.ShouldBindJSON(&req) != nil || req == nil || len(req) > 1 {
+	if !ok || c.ShouldBindJSON(&req) != nil || req == nil || len(req) > 0 {
 		c.AbortWithStatus(400)
 		return
 	}
-	if len(req) == 1 {
-		if json.Unmarshal(req["key_id"], &keyID) != nil || keyID <= 0 {
-			c.AbortWithStatus(400)
-			return
-		}
-		k, err := b.keys.GetByID(c.Request.Context(), keyID)
-		if err != nil || !usableChatKey(k, subject.UserID) || k.ID != keyID {
-			c.AbortWithStatus(403)
-			return
-		}
-	}
 	s := chatSession{
-		uid: subject.UserID, key: keyID, host: c.Request.Host,
-		email: fmt.Sprintf("u%d-k%d@chat.example.com", subject.UserID, keyID),
+		uid: subject.UserID, host: c.Request.Host,
+		email: fmt.Sprintf("u%d@chat.example.com", subject.UserID),
 		jwt:   c.GetHeader("Authorization"), cookie: rand.Text(), revision: rand.Text(),
 	}
 	token, err := b.signIn(c.Request.Context(), s.email)
@@ -353,48 +317,41 @@ type chatChoice struct {
 	Models  []string `json:"models"`
 }
 
-func (p chatPolicy) options(k *service.APIKey, uid int64, models []string) []chatChoice {
-	if !usableChatKey(k, uid) {
+func (p chatPolicy) options(g *service.Group, models []string) []chatChoice {
+	if g == nil || !g.IsActive() || g.ClaudeCodeOnly {
 		return nil
 	}
-	var choices []chatChoice
-	for i := range p.groups {
-		g := &p.groups[i]
-		if !g.IsActive() || g.ClaudeCodeOnly || k.GroupID == nil || *k.GroupID != g.ID {
+	option := chatChoice{GroupID: g.ID, Group: g.Name, Rate: g.RateMultiplier}
+	ids := models
+	if p.catalog != nil {
+		groupModels, ok := p.cache[g.ID]
+		if !ok {
+			var err error
+			groupModels, err = p.catalog.WebChatModels(p.ctx, g)
+			if err != nil {
+				groupModels = nil
+			}
+			p.cache[g.ID] = groupModels
+		}
+		ids = groupModels
+	}
+	seen := make(map[string]bool)
+	for _, model := range ids {
+		if !webChatTextModel(model) || seen[model] {
 			continue
 		}
-		option := chatChoice{KeyID: k.ID, Key: k.Name, GroupID: g.ID, Group: g.Name, Rate: g.RateMultiplier}
-		ids := models
-		if p.catalog != nil {
-			groupModels, ok := p.cache[g.ID]
-			if !ok {
-				var err error
-				groupModels, err = p.catalog.WebChatModels(p.ctx, g)
-				if err != nil {
-					groupModels = nil
-				}
-				p.cache[g.ID] = groupModels
-			}
-			ids = groupModels
+		seen[model] = true
+		if len(models) > 0 && !slices.Contains(models, model) {
+			continue
 		}
-		seen := make(map[string]bool)
-		for _, model := range ids {
-			if !webChatTextModel(model) || seen[model] {
-				continue
-			}
-			seen[model] = true
-			if len(models) > 0 && !slices.Contains(models, model) {
-				continue
-			}
-			if g.ModelAllowlist.Allows(model) {
-				option.Models = append(option.Models, model)
-			}
-		}
-		if len(option.Models) > 0 {
-			choices = append(choices, option)
+		if g.ModelAllowlist.Allows(model) {
+			option.Models = append(option.Models, model)
 		}
 	}
-	return choices
+	if len(option.Models) == 0 {
+		return nil
+	}
+	return []chatChoice{option}
 }
 
 // The selection belongs to this message, not to a mutable "current group".
@@ -415,14 +372,9 @@ func (b *chatBridge) forward(c *gin.Context) {
 	var model string
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<20)
 	if c.ShouldBindJSON(&body) != nil || json.Unmarshal(body["model"], &model) != nil ||
-		json.Unmarshal(body["sub2_route"], &route) != nil || route.KeyID <= 0 || route.GroupID <= 0 ||
-		model == "" || route.Model != model || route.Revision != s.revision || (s.key != 0 && s.key != route.KeyID) {
+		json.Unmarshal(body["sub2_route"], &route) != nil || route.GroupID <= 0 ||
+		model == "" || route.Model != model || route.Revision != s.revision {
 		c.AbortWithStatusJSON(403, gin.H{"error": gin.H{"message": "Select an authorized group and model in the workspace."}})
-		return
-	}
-	k, err := b.keys.GetByID(c.Request.Context(), route.KeyID)
-	if err != nil || !usableChatKey(k, s.uid) || k.ID != route.KeyID || k.GroupID == nil || *k.GroupID != route.GroupID {
-		c.AbortWithStatus(403)
 		return
 	}
 	policy, err := b.policy(c.Request.Context(), s.uid)
@@ -430,11 +382,23 @@ func (b *chatBridge) forward(c *gin.Context) {
 		c.AbortWithStatus(503)
 		return
 	}
-	allowed := slices.ContainsFunc(policy.options(k, s.uid, b.models), func(o chatChoice) bool {
+	var selected *service.Group
+	for i := range policy.groups {
+		if policy.groups[i].ID == route.GroupID {
+			selected = &policy.groups[i]
+			break
+		}
+	}
+	allowed := selected != nil && slices.ContainsFunc(policy.options(selected, b.models), func(o chatChoice) bool {
 		return o.GroupID == route.GroupID && slices.Contains(o.Models, model)
 	})
 	if !allowed {
 		c.AbortWithStatus(403)
+		return
+	}
+	k, err := b.keys.GetOrCreateWebChatKey(c.Request.Context(), s.uid, route.GroupID)
+	if err != nil {
+		c.AbortWithStatus(500)
 		return
 	}
 	delete(body, "sub2_route")

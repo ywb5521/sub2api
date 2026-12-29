@@ -216,6 +216,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/web-chat',
+    name: 'WebChat',
+    component: () => import('@/views/user/WebChatLaunchView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Web Chat',
+      titleKey: 'webChat.title',
+      descriptionKey: 'webChat.hint'
+    }
+  },
+  {
     path: '/batch-image',
     name: 'BatchImageGuide',
     alias: '/docs/batch-image',
