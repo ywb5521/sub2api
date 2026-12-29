@@ -28,6 +28,17 @@ func serveWebChat(c *gin.Context, dist fs.FS, files http.Handler) bool {
 		c.Next()
 		return true
 	}
+	// The workbench is rendered inside a same-origin iframe on /web-chat.
+	// Override only this embed's frame restrictions; the rest of the site
+	// keeps the global DENY / frame-ancestors 'none' defaults.
+	if csp := c.Writer.Header().Get("Content-Security-Policy"); csp != "" {
+		if strings.Contains(csp, "frame-ancestors 'none'") {
+			c.Header("Content-Security-Policy", strings.Replace(csp, "frame-ancestors 'none'", "frame-ancestors 'self'", 1))
+		} else if !strings.Contains(csp, "frame-ancestors") {
+			c.Header("Content-Security-Policy", csp+"; frame-ancestors 'self'")
+		}
+	}
+	c.Header("X-Frame-Options", "SAMEORIGIN")
 	if c.Request.Method != "GET" && c.Request.Method != "HEAD" {
 		c.AbortWithStatus(405)
 		return true
