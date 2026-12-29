@@ -349,7 +349,7 @@ index 6c7f4ca..3a009a7 100644
 @@ -6834,0 +6851 @@
 +									bind:mediaOptions
 diff --git a/src/lib/components/chat/ChatPlaceholder.svelte b/src/lib/components/chat/ChatPlaceholder.svelte
-index f880338..2134098 100644
+index f880338..6505275 100644
 --- a/src/lib/components/chat/ChatPlaceholder.svelte
 +++ b/src/lib/components/chat/ChatPlaceholder.svelte
 @@ -23 +22,0 @@
@@ -359,23 +359,98 @@ index f880338..2134098 100644
 -	$: firstName = firstNameOf($user?.name);
 -	$: showGreeting = !!firstName && !selectedModelDescription;
 -	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
-@@ -80 +75 @@
+@@ -80,40 +74,0 @@
 -		<div class="flex justify-start" class:hidden={showGreeting}>
-+		<div class="flex justify-start" class:hidden={!selectedModelName}>
-@@ -136,4 +131,2 @@
+-			<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 200 }}>
+-				{#each models as model, modelIdx}
+-					<button
+-						aria-hidden={models.length <= 1}
+-						tabindex={models.length > 1 ? 0 : -1}
+-						aria-label={$i18n.t('Get information on {{name}} in the UI', {
+-							name: resolveLocalizedModelName(model, $i18n.language)
+-						})}
+-						on:click={() => {
+-							selectedModelIdx = modelIdx;
+-						}}
+-					>
+-						<Tooltip
+-							content={DOMPurify.sanitize(
+-								marked.parse(
+-									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+-								)
+-							)}
+-							allowHTML={true}
+-							placement="right"
+-						>
+-							<img
+-								src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+-								class=" size-[2.7rem] rounded-2xl"
+-								alt=""
+-								draggable="false"
+-								on:error={(e) => {
+-									// LICENSE covers this Open WebUI fallback logo.
+-									// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+-									// https://docs.openwebui.com/license.
+-									e.currentTarget.src = '/favicon.png';
+-								}}
+-							/>
+-						</Tooltip>
+-					</button>
+-				{/each}
+-			</div>
+-		</div>
+-
+@@ -132,50 +86,0 @@
+-		<div
+-			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
+-		>
+-			<div>
 -				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>
 -					{#if showGreeting}
 -						{greeting}
 -					{:else if selectedModelName}
-+				{#if selectedModelName}
-+					<h2 class="line-clamp-1" in:fade={{ duration: 200 }}>
-@@ -141,4 +134,2 @@
+-						{selectedModelName}
 -					{:else}
 -						{$i18n.t('Hello, {{name}}', { name: $user?.name })}
 -					{/if}
 -				</h2>
-+					</h2>
-+				{/if}
+-
+-				<div in:fade={{ duration: 200, delay: 200 }}>
+-					{#if selectedModelDescription}
+-						<div
+-							class="mt-0.5 text-base font-normal text-base-500 dark:text-base-400 line-clamp-3 markdown"
+-						>
+-							{@html DOMPurify.sanitize(
+-								marked.parse(
+-									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+-								)
+-							)}
+-						</div>
+-						{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
+-							<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
+-								{$i18n.t('By')}
+-								{#if models[selectedModelIdx]?.info?.meta?.user.community}
+-									<a
+-										href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
+-											.username}"
+-										>{models[selectedModelIdx]?.info?.meta?.user.name
+-											? models[selectedModelIdx]?.info?.meta?.user.name
+-											: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
+-									>
+-								{:else}
+-									{models[selectedModelIdx]?.info?.meta?.user.name}
+-								{/if}
+-							</div>
+-						{/if}
+-					{:else}
+-						<div class=" text-base-400 dark:text-base-500 line-clamp-1 font-p">
+-							{$i18n.t('How can I help you today?')}
+-						</div>
+-					{/if}
+-				</div>
+-			</div>
+-		</div>
+-
 diff --git a/src/lib/components/chat/ContinueFolders.svelte b/src/lib/components/chat/ContinueFolders.svelte
 index f848c88..ee72d3f 100644
 --- a/src/lib/components/chat/ContinueFolders.svelte
@@ -1817,7 +1892,7 @@ index b16e982..cbd287b 100644
 +				</div>
 +			{/if}
 diff --git a/src/lib/components/chat/Placeholder.svelte b/src/lib/components/chat/Placeholder.svelte
-index 7be86e1..09c80f5 100644
+index 7be86e1..4a7b520 100644
 --- a/src/lib/components/chat/Placeholder.svelte
 +++ b/src/lib/components/chat/Placeholder.svelte
 @@ -24 +23,0 @@
@@ -1832,14 +1907,57 @@ index 7be86e1..09c80f5 100644
 @@ -182,0 +179,2 @@
 +		bind:mediaOptions
 +		mediaBarPlacement="below"
-@@ -266,5 +264 @@
+@@ -263,116 +261 @@
+-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+-		>
+-			<div class="w-full flex flex-col justify-center items-center">
 -				{#if showGreeting}
 -					<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
 -						{greeting}
 -					</h2>
 -				{:else}
-+				{#if selectedModelName}
-@@ -313,14 +307,10 @@
+-					<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
+-						<div class="flex shrink-0 justify-center">
+-							<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
+-								{#each models as model, modelIdx}
+-									<Tooltip
+-										content={(models[modelIdx]?.info?.meta?.tags ?? [])
+-											.map((tag) => tag.name.toUpperCase())
+-											.join(', ')}
+-										placement="top"
+-									>
+-										<button
+-											aria-hidden={models.length <= 1}
+-											tabindex={models.length > 1 ? 0 : -1}
+-											aria-label={$i18n.t('Get information on {{name}} in the UI', {
+-												name: models[modelIdx]?.name
+-											})}
+-											on:click={() => {
+-												selectedModelIdx = modelIdx;
+-											}}
+-										>
+-											<img
+-												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+-												class=" size-9 @sm:size-10 rounded-2xl"
+-												aria-hidden="true"
+-												draggable="false"
+-												on:error={(e) => {
+-													// LICENSE covers this Open WebUI fallback logo.
+-													// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+-													// https://docs.openwebui.com/license.
+-													e.currentTarget.src = '/favicon.png';
+-												}}
+-											/>
+-										</button>
+-									</Tooltip>
+-								{/each}
+-							</div>
+-						</div>
+-
+-						<h2
+-							class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
+-							in:fade={{ duration: 100 }}
+-						>
 -							{#if selectedModelName}
 -								<Tooltip
 -									as="span"
@@ -1854,20 +1972,60 @@ index 7be86e1..09c80f5 100644
 -							{:else}
 -								{$i18n.t('Hello, {{name}}', { name: $user?.name })}
 -							{/if}
-+							<Tooltip
-+								as="span"
-+								content={selectedModelName}
-+								placement="top"
-+								className=" flex items-center "
-+							>
-+								<span class="line-clamp-1">
-+									{selectedModelName}
-+								</span>
-+							</Tooltip>
-@@ -378 +368 @@
+-						</h2>
+-					</div>
+-				{/if}
+-
+-				<div class="flex mt-1 mb-2">
+-					<div in:fade={{ duration: 100, delay: 50 }}>
+-						{#if selectedModelDescription}
+-							<Tooltip
+-								className=" w-fit"
+-								content={DOMPurify.sanitize(
+-									marked.parse(
+-										sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+-									)
+-								)}
+-								allowHTML={true}
+-								placement="top"
+-							>
+-								<div
+-									class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
+-								>
+-									{@html DOMPurify.sanitize(
+-										marked.parse(
+-											sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+-										)
+-									)}
+-								</div>
+-							</Tooltip>
+-
+-							{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
+-								<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
+-									{$i18n.t('By')}
+-									{#if models[selectedModelIdx]?.info?.meta?.user.community}
+-										<a
+-											href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
+-												.username}"
+-											>{models[selectedModelIdx]?.info?.meta?.user.name
+-												? models[selectedModelIdx]?.info?.meta?.user.name
+-												: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
+-										>
+-									{:else}
+-										{models[selectedModelIdx]?.info?.meta?.user.name}
+-									{/if}
+-								</div>
+-							{/if}
+-						{/if}
+-					</div>
+-				</div>
+-			</div>
+-		</div>
+-
+-		<div
 -			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
 +			class="relative z-20 text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
-@@ -392 +382,4 @@
+@@ -392 +275,4 @@
 -		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
 +		<div
 +			class="mx-auto max-w-2xl mt-3 transition-transform duration-200 ease-out {imageGenerationEnabled || videoGenerationEnabled ? 'translate-y-[3.75rem]' : ''}"
