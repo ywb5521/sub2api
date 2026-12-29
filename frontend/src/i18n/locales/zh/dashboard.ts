@@ -1,4 +1,16 @@
 export default {
+  webChat: {
+    title: '开始网页智能对话',
+    hint: '进入工作台，选择密钥、分组和模型，按原网关计费。',
+    start: '立即开始',
+    try: '在网页对话中试用',
+    row: '网页对话',
+    billing: '使用此密钥进入工作台，按所选分组和模型计费。',
+    select: '选择要使用的 API 密钥。',
+    empty: '暂无可用密钥，前往密钥管理',
+    error: '无法打开对话，请检查密钥状态和服务配置。',
+    unavailable: '请使用已分组、未限制 IP 且额度有效的个人密钥。',
+  },
   dashboard: {
     title: '仪表盘',
     welcomeMessage: '欢迎回来！这是您账户的概览。',

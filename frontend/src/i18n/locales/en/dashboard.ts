@@ -1,4 +1,16 @@
 export default {
+  webChat: {
+    title: 'Start a web chat',
+    hint: 'Choose a key, group, and model in the workspace. Usage is billed by the gateway.',
+    start: 'Start chat',
+    try: 'Try in web chat',
+    row: 'Web chat',
+    billing: 'Open with this key. Usage is billed by the selected group and model.',
+    select: 'Choose an API key.',
+    empty: 'No eligible keys. Manage keys',
+    error: 'Could not open chat. Check the key and service settings.',
+    unavailable: 'Use an active personal key with a group, remaining quota and no IP restrictions.',
+  },
   dashboard: {
     title: 'Dashboard',
     welcomeMessage: "Welcome back! Here's an overview of your account.",
